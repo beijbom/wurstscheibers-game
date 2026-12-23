@@ -35,7 +35,8 @@ Needs Node 20 or newer. There is nothing to install.
 | Two players, left | WASD | Space |
 | Two players, right | Arrows | Enter |
 
-Hold the shoot key to keep shooting. Esc pauses. "Tune the rules" in the menu changes speed, blast size, reload time
+Hold the shoot key to keep shooting. Esc pauses. The Harmless computer never
+shoots, which is handy for trying things out. "Tune the rules" in the menu changes speed, blast size, reload time
 and arena size.
 
 Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).

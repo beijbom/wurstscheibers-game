@@ -6,6 +6,8 @@ import { DX, DY, FIRE, RELEASE, BOX_SIZE, cloneState, step, wrappedDist2 } from 
 const TAP = [FIRE, RELEASE]; // one shot at a time, even with Rapid Fire
 
 export const BOT_LEVELS = {
+  // For experimenting: never shoots, leaves the boxes to you, doesn't cut you off
+  harmless: { thinkEvery: 1, aim: 0, dodges: true, noise: 0.5, peaceful: true },
   easy: { thinkEvery: 5, aim: 0.12, dodges: false, noise: 1.5 },
   normal: { thinkEvery: 3, aim: 0.45, dodges: true, noise: 0.5 },
   hard: { thinkEvery: 1, aim: 1, dodges: true, noise: 0.5 },
@@ -26,11 +28,11 @@ export function createBot(level = 'normal', random = Math.random) {
         if (isBlocked(state, p, dir)) continue;
         const actions = dir === p.dir ? [] : [dir];
         const land = territory(state, me, dir);
-        let score = (100 * (land.mine - land.theirs)) / state.grid.length;
+        let score = (100 * (land.mine - (skill.peaceful ? 0 : land.theirs))) / state.grid.length;
         if (dir === p.dir) score += 0.4;                     // don't twitch
         if (!land.contact) score += 0.3 * land.walls;        // sealed in: pack tightly
         score += random() * skill.noise;
-        if (boxDistance(state, p.x + DX[dir], p.y + DY[dir]) < boxDistance(state, p.x, p.y)) score += 0.8;
+        if (!skill.peaceful && boxDistance(state, p.x + DX[dir], p.y + DY[dir]) < boxDistance(state, p.x, p.y)) score += 0.8;
         if (enemyCanReach(state, me, dir)) score -= 40;      // a head-on is only a draw
         if (skill.dodges && state.missiles.length) {
           if (lookAhead(state, me, actions, 14).meBlasted) score -= 1000;

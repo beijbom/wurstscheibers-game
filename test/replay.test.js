@@ -40,6 +40,13 @@ test('recorded games replay to exactly the same ending', () => {
   }
 });
 
+test('the harmless computer never shoots', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const { inputs } = botGame(seed, 'normal', 'harmless');
+    assert.equal(inputs.some(([, player, action]) => player === 1 && action >= 4), false);
+  }
+});
+
 test('tampered replays are rejected', () => {
   const good = botGame(3).toReplay();
   assert.throws(() => verifyReplay({ ...good, ticks: good.ticks + 1 }));
