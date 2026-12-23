@@ -25,8 +25,8 @@ const VOLLEY = [0, -8, 8, -16, 16];
 const RAPID_SPACING = 9;
 
 export const DEFAULT_CONFIG = Object.freeze({
-  width: 224,
-  height: 126,
+  width: 256,
+  height: 144,
   tickRate: 36,         // ticks per second; a snake moves one cell per tick
   missileSpeed: 4,      // cells per tick
   blastRadius: 7,       // cells

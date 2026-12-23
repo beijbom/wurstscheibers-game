@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState, step, hashState, BOX_SIZE, RIGHT, FIRE, RELEASE } from '../shared/sim.js';
 
-/** Full-size arena, default weapons, player 0 facing a wall 94 cells ahead. */
+/** A 224×126 arena, default weapons, player 0 facing a wall 94 cells ahead. */
 function arena(config = {}) {
-  const s = createState({ boxEvery: 0, ...config });
+  const s = createState({ width: 224, height: 126, boxEvery: 0, ...config });
   s.grid.fill(0);
   Object.assign(s.players[0], { x: 5, y: 60, dir: RIGHT });
   Object.assign(s.players[1], { x: 5, y: 110, dir: RIGHT });
@@ -90,7 +90,7 @@ test('Rapid Fire alone is safe; with Mega Blaster it chains back to your head', 
 
 test('boxes appear on free ground, and the seed decides them', () => {
   const play = (seed) => {
-    const s = createState({ boxEvery: 20 }, seed);
+    const s = createState({ width: 224, height: 126, boxEvery: 20 }, seed);
     for (let i = 0; i < 60; i++) step(s);
     return s;
   };
