@@ -9,7 +9,8 @@ they can't pass through. A head inside the blast dies, your own included. Any
 tail inside the blast is destroyed, so you can shoot your way out of a corner.
 A blast also sets off every missile it touches.
 
-Red boxes all look alike. Drive into one to change your own weapons for the rest of the round:
+Red boxes all look alike. Drive into one to change your own weapons for the rest
+of the round:
 
 | Box | Effect |
 |---|---|
@@ -36,8 +37,8 @@ Needs Node 20 or newer. There is nothing to install.
 | Two players, right | Arrows | Enter |
 
 Hold the shoot key to keep shooting. Esc pauses. The Harmless computer never
-shoots, which is handy for trying things out. "Tune the rules" in the menu changes speed, blast size, reload time
-and arena size.
+shoots, which is handy for trying things out. "Tune the rules" in the menu changes
+speed, blast size, reload time and arena size.
 
 Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).
 
@@ -49,10 +50,14 @@ Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).
     shared/versions.js finds the right rules for older replays
     shared/bot.js      the computer player
     server/            serves the game, stores replays as JSON files
-    client/            drawing, keyboard, sound, screens
+    client/main.js     starts the page and moves between its screens:
+                       menu.js, game.js and watch.js (replays)
+    client/screen.js   what the screens share: arena, panels, score bar, clock
+    client/api.js      saving, loading and listing replays; backend.js does the
+                       talking, to the Node server or to Firebase
 
-**Replays** store the rules in force, the random seed and each input and its tick, not video, so
-a game is a few KB. Whoever opens one replays it to check it and find the winner.
+**Replays** store the settings, the random seed and each input with its tick, not
+video, so a game is a few KB. Whoever opens one replays it to check it and find the winner.
 Each game gets a link, `/r/<id>`. Games you quit are saved as unfinished, and
 games finished while offline upload later. "Recent games" lists everyone's latest.
 
@@ -62,8 +67,8 @@ default numbers is safe, because each replay carries its own.
 
 ## Hosting
 
-The public version, https://wurstscheibers.web.app, is static files on Firebase Hosting, with replays in Firestore
-(`firestore.rules` says who may do what). There is no server of ours in it.
+The public version, https://wurstscheibers.web.app, is static files on Firebase
+Hosting, with replays in Firestore (`firestore.rules` says who may do what). There is no server of ours in it.
 
     firebase deploy
 

@@ -1,8 +1,8 @@
 // Draws a game. Call reset() with a fresh state, observe() after every tick,
-// and draw(alpha) every frame, alpha being progress (0..1) into the next tick.
-import { DX, DY, BOX_SIZE, MEGA, PIXIE, SCHIEBER, RAPID, inBlast } from '/shared/sim.js';
+// and draw(progress) every frame, from 0 to 1 on the way to the next tick.
+import { DX, DY, BOX_SIZE, MEGA, PIXIE, SCHIEBER, RAPID, inBlast } from '../shared/sim.js';
 
-export const COLORS = ['#f2b61f', '#ff5a47'];
+const COLORS = ['#f2b61f', '#ff5a47'];
 const HEAD = '#ffffff';
 const BOX = '#ff0000'; // all alike: you find out what it is by taking it
 export const BOX_NAMES = {
@@ -106,9 +106,10 @@ export class Renderer {
     }
   }
 
-  draw(alpha) {
+  draw(progress) {
     if (!this.state) return;
     const { ctx, cell: c, state } = this;
+    const alpha = state.over ? 1 : progress; // no more ticks are coming
     const { missileSpeed } = state.config;
     const now = performance.now();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -127,7 +128,7 @@ export class Renderer {
 
     state.players.forEach((p, i) => {
       const path = this.paths[i], to = path[path.length - 1], from = path[path.length - 2] ?? to;
-      const amount = !p.alive || state.over ? 1 : alpha;
+      const amount = p.alive ? alpha : 1;
       if (!to.gone) this.segment(ctx, to, path.length > 1 ? amount : 0, COLORS[i], from.gone ? { x: to.x - DX[to.dir], y: to.y - DY[to.dir] } : from);
       // Head marker, slightly larger than the tail
       const back = path.length > 1 ? 1 - amount : 0;

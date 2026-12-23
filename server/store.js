@@ -1,5 +1,6 @@
 // Replay storage for the Node server: one JSON file per game.
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { REPLAY_ID } from '../shared/replay.js';
 
@@ -10,12 +11,16 @@ export async function openStore(dir) {
     /** False if that id is taken: a saved replay is never overwritten. */
     async save(id, replay) {
       const record = { id, createdAt: new Date().toISOString(), ...replay };
+      const draft = `${fileFor(id)}.${randomUUID()}.tmp`;
       try {
-        await writeFile(fileFor(id), JSON.stringify(record), { flag: 'wx' });
+        await writeFile(draft, JSON.stringify(record));
+        await link(draft, fileFor(id)); // all or nothing, and fails if taken
         return true;
       } catch (error) {
         if (error.code === 'EEXIST') return false;
         throw error;
+      } finally {
+        await rm(draft, { force: true });
       }
     },
     async load(id) {
@@ -29,10 +34,10 @@ export async function openStore(dir) {
     },
     /** The latest replays, newest first. */
     async recent(limit = 12) {
-      const files = (await readdir(dir)).filter((name) => REPLAY_ID.test(name.replace(/\.json$/, '')));
-      const dated = await Promise.all(files.map(async (name) => [(await stat(path.join(dir, name))).mtimeMs, name]));
-      dated.sort((a, b) => b[0] - a[0]);
-      return Promise.all(dated.slice(0, limit).map(([, name]) => this.load(name.slice(0, -5))));
+      const ids = (await readdir(dir)).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5));
+      const dated = await Promise.all(ids.map(async (id) => ({ id, saved: (await stat(fileFor(id))).mtimeMs })));
+      dated.sort((a, b) => b.saved - a.saved);
+      return Promise.all(dated.slice(0, limit).map(({ id }) => this.load(id)));
     },
   };
 }

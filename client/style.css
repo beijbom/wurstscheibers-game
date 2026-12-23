@@ -52,8 +52,9 @@ input { accent-color: var(--p0); }
 }
 .names + .note { margin: 6px 0 0; }
 #play { min-width: 210px; margin: 18px 0 20px; }
-.hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.unseen { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 fieldset { border: 0; padding: 0; margin: 18px 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+fieldset.levels { margin-bottom: 0; }
 fieldset.toggle { display: inline-flex; gap: 0; margin: 0 0 18px; border: 1px solid var(--line); }
 .toggle label { position: relative; cursor: pointer; }
 .toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
@@ -81,4 +82,3 @@ summary { cursor: pointer; }
 #seek { flex: 1; min-width: 140px; }
 #position { color: var(--dim); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .charge { display: none; } #knobs label { grid-template-columns: 1fr 1fr; } }
-.levels { margin-bottom: 0; }

@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPLAY_ID, verifyReplay } from '../shared/replay.js';
+import { rulesFor } from '../shared/versions.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = {
@@ -34,7 +35,8 @@ async function handle(req, res, store) {
     if (body === null) return json(res, 413, { error: 'Replay too large' });
     let replay;
     try {
-      replay = verifyReplay(JSON.parse(body));
+      const raw = JSON.parse(body);
+      replay = verifyReplay(raw, await rulesFor(raw?.simVersion) ?? undefined);
     } catch (error) {
       return json(res, 422, { error: error.message });
     }

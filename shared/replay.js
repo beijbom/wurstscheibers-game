@@ -43,8 +43,9 @@ export class ReplayPlayer {
 }
 
 const MAX_TICKS = 500_000; // hours; blasts clear tails, so games have no natural limit
+
 /** Names are typed by strangers: drop invisible characters, keep them short. */
-export const cleanName = (raw) => String(raw ?? '').replace(/\p{C}/gu, '').trim().slice(0, 24);
+export const cleanName = (raw) => String(raw ?? '').replace(/\p{C}/gu, '').trim().slice(0, 24).trim();
 
 const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 

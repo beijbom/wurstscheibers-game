@@ -2,6 +2,9 @@
 let audio;
 
 function blip(type, from, to, seconds, volume) {
+  // Browsers keep sound off until the first click or key press. Anything
+  // scheduled before that would pile up and play all at once.
+  if (navigator.userActivation?.hasBeenActive === false) return;
   try {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') audio.resume();
@@ -18,6 +21,7 @@ function blip(type, from, to, seconds, volume) {
 }
 
 export const beep = (high) => blip('square', high ? 880 : 440, high ? 880 : 440, 0.12, 0.04);
+
 export function playEvents(events) {
   for (const e of events) {
     if (e.type === 'fire') blip('square', 900, 200, 0.12, 0.04);
