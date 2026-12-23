@@ -21,6 +21,10 @@ test('replays round-trip through Firestore', async (t) => {
     const reply = (status, data) => new Response(JSON.stringify(data), { status });
     if (url === '/__/firebase/init.json') return reply(200, { projectId: 'demo', apiKey: 'k' });
     if (refuse) return reply(refuse, { error: { message: 'refused' } });
+    if (url.includes(':runQuery')) {
+      assert.equal(JSON.parse(body).structuredQuery.limit, 12);
+      return reply(200, [...documents].map(([name, fields]) => ({ document: { name, fields } })));
+    }
     if (method === 'POST') {
       assert.equal(url, `https://firestore.googleapis.com/v1/${root}:commit?key=k`);
       const [write] = JSON.parse(body).writes;
@@ -33,11 +37,12 @@ test('replays round-trip through Firestore', async (t) => {
     return documents.has(name) ? reply(200, { fields: documents.get(name) }) : reply(404, {});
   };
 
-  const { save, load } = await import(pathToFileURL(path.join(dir, 'backend.js')));
+  const { save, load, recent } = await import(pathToFileURL(path.join(dir, 'backend.js')));
   assert.equal(await load('abcdefghjk'), null);
   await save('abcdefghjk', { simVersion: 5, seed: 1 });
   await save('abcdefghjk', { simVersion: 5, seed: 2 }); // a retry: no error, no overwrite
   assert.deepEqual(await load('abcdefghjk'), { simVersion: 5, seed: 1 });
+  assert.deepEqual(await recent(), [{ simVersion: 5, seed: 1, id: 'abcdefghjk' }]);
   refuse = 403;
   await assert.rejects(save('bbbbbbbbbb', { simVersion: 5 }), { rejected: true });
   refuse = 429;

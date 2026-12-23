@@ -13,5 +13,5 @@
       }
     ]
   },
-  "firestore": { "rules": "firestore.rules" }
+  "firestore": { "database": "(default)", "location": "nam5", "rules": "firestore.rules" }
 }

@@ -40,6 +40,7 @@ async function handle(req, res, store) {
     }
     return await store.save(id, replay) ? json(res, 201, { id }) : json(res, 409, { error: 'Already saved' });
   }
+  if (pathname === '/api/replays' && get) return json(res, 200, await store.recent());
   if (id && get) {
     const replay = await store.load(id);
     return replay ? json(res, 200, replay) : json(res, 404, { error: 'No such replay' });

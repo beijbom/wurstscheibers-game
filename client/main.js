@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG, FIRE, RELEASE, normalizeConfig } from '/shared/sim.js';
 import { GameSession } from '/shared/session.js';
-import { ReplayPlayer } from '/shared/replay.js';
+import { ReplayPlayer, cleanName } from '/shared/replay.js';
 import { createBot } from '/shared/bot.js';
 import { BOX_NAMES, Renderer } from './renderer.js';
 import { readKey } from './input.js';
@@ -62,12 +62,14 @@ function ticker(rate, onTick) {
   };
 }
 
-function explain(state, players) {
+function explain(state, players, you) {
   const dead = state.players.flatMap((p, i) => (p.alive ? [] : [{ ...p, i }]));
   if (dead.length > 1) return dead.every((d) => d.cause === 'headon') ? 'Head-on collision.' : 'You both went at once.';
-  const [d] = dead, name = players[d.i].name, own = d.killer === d.i;
-  if (d.cause === 'blast') return own ? `${name} got caught in their own blast.` : `${name} was blown up.`;
-  return own ? `${name} drove into their own tail.` : `${name} drove into ${players[d.killer].name}'s tail.`;
+  const [d] = dead, own = d.killer === d.i;
+  const [name, was, their] = d.i === you ? ['You', 'were', 'your'] : [players[d.i].name, 'was', 'their'];
+  if (d.cause === 'blast') return own ? `${name} got caught in ${their} own blast.` : `${name} ${was} blown up.`;
+  if (own) return `${name} drove into ${their} own tail.`;
+  return `${name} drove into ${d.killer === you ? 'your' : `${players[d.killer].name}'s`} tail.`;
 }
 
 async function copy(url, button) {
@@ -110,34 +112,51 @@ function showMenu() {
   listRecent();
 }
 
-async function listRecent() {
-  const show = () => {
-    const games = recentGames();
-    $('recent').hidden = !games.length;
-    $('replays').replaceChildren(...games.slice(0, 8).map((g) => {
-      const li = document.createElement('li'), a = document.createElement('a');
-      const what = document.createElement('span'), when = document.createElement('time');
-      const [x, y] = g.players.map((p) => p.name);
-      const end = !g.result.finished ? 'unfinished' : g.result.winner < 0 ? 'draw' : `${g.players[g.result.winner].name} won`;
-      what.textContent = `${x} v ${y}: ${end}`;
-      when.textContent = time(g.ticks, g.tickRate);
-      when.title = new Date(g.createdAt).toLocaleString();
-      a.href = `/r/${g.id}`;
-      a.onclick = (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        openReplay(g.id);
-      };
-      a.append(what, when);
-      li.append(a);
-      return li;
-    }));
-  };
-  show();
-  await lastSave;
-  await sendPending();
-  show();
+/** "You lost to Computer (hard)", "Oscar beat Ketchup" */
+function headline({ players, result: { winner }, mine }) {
+  const versusBot = players[1].kind === 'bot';
+  const first = versusBot || winner < 0 ? 0 : winner; // the human, or else the winner
+  const name = mine && versusBot ? 'You' : players[first].name;
+  const verb = winner < 0 ? 'drew with' : winner === first ? 'beat' : 'lost to';
+  return `${name} ${verb} ${players[1 - first].name}`;
 }
+
+async function listRecent() {
+  let games;
+  try {
+    await lastSave;
+    await sendPending();
+    games = await recentGames();
+  } catch (error) {
+    console.warn(error.message);
+    return; // keep whatever is listed
+  }
+  $('recent').hidden = !games.length;
+  $('replays').replaceChildren(...games.slice(0, 8).map((g) => {
+    const li = document.createElement('li'), a = document.createElement('a');
+    const what = document.createElement('span'), length = document.createElement('time');
+    what.textContent = headline(g);
+    length.textContent = time(g.ticks, g.tickRate);
+    a.href = `/r/${g.id}`;
+    a.onclick = (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      openReplay(g.id);
+    };
+    a.append(what, length);
+    li.append(a);
+    return li;
+  }));
+}
+
+// ---------- names ----------
+const DEFAULT_NAMES = ['Mustard', 'Ketchup'];
+const playerName = (i) => cleanName($(`player${i}`).value) || DEFAULT_NAMES[i];
+DEFAULT_NAMES.forEach((_, i) => {
+  const input = $(`player${i}`), key = `wurst.name${i}`;
+  try { input.value = localStorage.getItem(key) ?? ''; } catch { /* not remembered */ }
+  input.oninput = () => { try { localStorage.setItem(key, input.value); } catch { /* not remembered */ } };
+});
 
 // ---------- rules panel ----------
 const seconds = (n, c) => `${(n / c.tickRate).toFixed(1)} s`;
@@ -192,8 +211,8 @@ function startGame(mode) {
   const twoPlayers = mode === 'local';
   const level = document.querySelector('[name=level]:checked').value;
   const players = twoPlayers
-    ? [{ name: 'Mustard', kind: 'human' }, { name: 'Ketchup', kind: 'human' }]
-    : [{ name: 'You', kind: 'human' }, { name: `Computer (${level})`, kind: 'bot' }];
+    ? [0, 1].map((i) => ({ name: playerName(i), kind: 'human' }))
+    : [{ name: playerName(0), kind: 'human' }, { name: `Computer (${level})`, kind: 'bot' }];
   const session = new GameSession({ config: rules(), players });
   const bot = twoPlayers ? null : createBot(level);
   let countdown = 3 * COUNTDOWN_STEP, shown = 4, paused = false, recorded = false;
@@ -214,7 +233,7 @@ function startGame(mode) {
     const saving = saveReplay(session.toReplay());
     saving.catch(() => {}); // reported by showResult
     const mine = view;
-    setTimeout(() => { if (view === mine) showResult(state, players, saving); }, 900);
+    setTimeout(() => { if (view === mine) showResult(state, players, saving, twoPlayers ? -1 : 0); }, 900);
   }
 
   setView({
@@ -271,13 +290,12 @@ function startGame(mode) {
   renderer.reset(session.state);
 }
 
-function showResult(state, players, saving) {
+/** `you` is the index of the only human, or -1 if two people are playing. */
+function showResult(state, players, saving, you) {
   const w = state.winner;
-  $('result-title').textContent = w < 0 ? 'Draw' : players[w].name === 'You' ? 'You win' : `${players[w].name} wins`;
+  $('result-title').textContent = w < 0 ? 'Draw' : you < 0 ? `${players[w].name} wins` : w === you ? 'You won' : 'You lost';
   $('result-title').className = w < 0 ? '' : `c${w}`;
-  $('result-why').textContent = explain(state, players).replace('You was', 'You were')
-    .replace('You got caught in their', 'You got caught in your').replace('You drove into their', 'You drove into your')
-    .replace("into You's", 'into your');
+  $('result-why').textContent = explain(state, players, you);
   $('watch').disabled = $('share').disabled = true;
   $('save-status').textContent = 'Saving replay…';
   showPanel('result');

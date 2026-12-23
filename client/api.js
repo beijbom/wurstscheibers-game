@@ -1,10 +1,11 @@
 // Replays from the game's point of view: uploads with retry, checked downloads,
-// and the list of games played in this browser.
+// and the list of everyone's latest games.
 import { REPLAY_ID, newReplayId, verifyReplay } from '/shared/replay.js';
 import { rulesFor } from '/shared/versions.js';
 import * as backend from './backend.js';
 
-const PENDING = 'wurst.pending.v2', RECENT = 'wurst.recent';
+const PENDING = 'wurst.pending.v2', MINE = 'wurst.mine';
+const LONGEST_LISTED = 40_000; // ticks; checking a longer one would stall the menu
 
 const read = (key) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? []; } catch { return []; }
@@ -25,12 +26,7 @@ export async function saveReplay(replay, id = newReplayId()) {
     if (!error.rejected) error.queued = saveForLater(replay, id);
     throw error;
   }
-  const rules = await rulesFor(replay.simVersion);
-  if (rules) {
-    const { players, ticks, config, result } = verifyReplay(replay, rules);
-    const game = { id, createdAt: new Date().toISOString(), players, result, ticks, tickRate: config.tickRate };
-    write(RECENT, [game, ...read(RECENT)].slice(0, 20));
-  }
+  write(MINE, [id, ...read(MINE)].slice(0, 50)); // ids of games played in this browser
   return id;
 }
 
@@ -58,4 +54,18 @@ export async function loadReplay(id) {
   }
 }
 
-export const recentGames = () => read(RECENT);
+/** Finished games by anyone, newest first. Checked like any other replay. */
+export async function recentGames() {
+  const games = [], mine = read(MINE);
+  for (const raw of await backend.recent()) {
+    const rules = await rulesFor(raw.simVersion);
+    if (!rules || !(raw.ticks <= LONGEST_LISTED)) continue;
+    try {
+      const { players, ticks, config, result } = verifyReplay(raw, rules);
+      if (!result.finished || players.every((p) => p.kind === 'bot')) continue;
+      games.push({ id: raw.id, mine: mine.includes(raw.id), players, ticks, tickRate: config.tickRate, result });
+    } catch { /* skip damaged ones */ }
+    await new Promise((next) => setTimeout(next)); // let the menu animation breathe
+  }
+  return games;
+}

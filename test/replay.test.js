@@ -47,6 +47,14 @@ test('the harmless computer never shoots', () => {
   }
 });
 
+test('names are cleaned up', () => {
+  const replay = botGame(2).toReplay();
+  const named = (name) => verifyReplay({ ...replay, players: [{ name }, {}] }).players[0].name;
+  assert.equal(named('  Oscar\u202e\n '), 'Oscar');
+  assert.equal(named('x'.repeat(99)).length, 24);
+  assert.equal(named(' '), 'Player');
+});
+
 test('tampered replays are rejected', () => {
   const good = botGame(3).toReplay();
   assert.throws(() => verifyReplay({ ...good, ticks: good.ticks + 1 }));
@@ -75,7 +83,8 @@ test('the server stores and returns replays', async (t) => {
   assert.equal((await put(newReplayId(), 'x'.repeat(1_100_000))).status, 413);
   assert.equal((await put('bad..id', '{}')).status, 400);
   assert.equal((await fetch(`${base}/api/replays/zzzzzzzzzz`)).status, 404);
-  assert.equal((await fetch(`${base}/api/replays`)).status, 404); // no public list
+  const recent = await (await fetch(`${base}/api/replays`)).json();
+  assert.deepEqual(recent.map((r) => r.id), [id]);
   assert.equal((await fetch(`${base}/client/..%2fpackage.json`)).status, 404);
   assert.equal((await fetch(`${base}/r/${id}`)).status, 200);
 });

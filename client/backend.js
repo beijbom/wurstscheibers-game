@@ -1,5 +1,6 @@
 // Saving and loading replays, on whichever backend this build uses.
-// save() resolves once the replay is stored; load() gives null if it's missing.
+// save() resolves once the replay is stored; load() gives null if it's missing;
+// recent() gives the latest replays by anyone, newest first, each with its id.
 import { BACKEND } from './env.js';
 
 class SaveError extends Error {
@@ -31,10 +32,15 @@ const server = {
     if (!res.ok) throw new Error(await reason(res));
     return res.json();
   },
+  async recent() {
+    const res = await fetch('/api/replays');
+    if (!res.ok) throw new Error(await reason(res));
+    return res.json();
+  },
 };
 
 // Firestore's plain HTTP API, so the game needs no SDK. firestore.rules decides
-// what is allowed: anyone may add a replay or read one by id, nothing else.
+// what is allowed: anyone may add or read replays, nobody can change them.
 const FIRESTORE = 'https://firestore.googleapis.com/v1/';
 let settings;
 
@@ -76,6 +82,26 @@ const firebase = {
     if (!res.ok) throw new Error(await reason(res));
     return JSON.parse((await res.json()).fields.data.stringValue);
   },
+  async recent() {
+    const { documents, key } = await firebaseSettings();
+    const query = {
+      from: [{ collectionId: 'replays' }],
+      orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
+      limit: 12, // the most firestore.rules allows
+    };
+    const res = await fetch(`${FIRESTORE}${documents}:runQuery${key}`, {
+      method: 'POST', body: JSON.stringify({ structuredQuery: query }),
+    });
+    if (!res.ok) throw new Error(await reason(res));
+    return (await res.json()).flatMap(({ document: found }) => {
+      if (!found) return [];
+      try {
+        return [{ ...JSON.parse(found.fields.data.stringValue), id: found.name.split('/').pop() }];
+      } catch {
+        return []; // not one of ours
+      }
+    });
+  },
 };
 
-export const { save, load } = BACKEND === 'firebase' ? firebase : server;
+export const { save, load, recent } = BACKEND === 'firebase' ? firebase : server;

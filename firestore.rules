@@ -1,10 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Anyone may add a replay and open one by its id. Nobody can list, change
-    // or delete them. Everything else in the database is closed.
+    // Anyone may add a replay, open one, or list a few at a time. Nobody can
+    // change or delete them. Everything else in the database is closed.
     match /replays/{id} {
       allow get: if true;
+      allow list: if request.query.limit <= 12;
       allow create: if id.matches('^[2-9a-zA-Z]{10}$')
         && request.resource.data.keys().hasOnly(['simVersion', 'data', 'createdAt'])
         && request.resource.data.simVersion is int
