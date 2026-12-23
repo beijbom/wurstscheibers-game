@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wurstscheibers</title>
+  <link rel="icon" href="/client/icon.svg">
+  <link rel="stylesheet" href="/client/style.css">
+  <script type="module" src="/client/main.js"></script>
+</head>
+<body>
+  <header id="hud" hidden>
+    <div class="side p0"><b id="name0"></b><span class="wins" id="wins0"></span><i class="charge"><i id="charge0"></i></i></div>
+    <div id="clock"></div>
+    <div class="side p1"><i class="charge"><i id="charge1"></i></i><span class="wins" id="wins1"></span><b id="name1"></b></div>
+  </header>
+
+  <main id="stage">
+    <canvas id="arena" aria-label="Game arena"></canvas>
+    <div id="banner" aria-live="polite"></div>
+
+    <section id="menu" class="panel" hidden>
+      <h1>Wurst&shy;scheibers</h1>
+      <p class="lede">Your tail never stops growing. Don't hit it.</p>
+      <div class="play">
+        <button id="play-bot" class="primary">Play the computer</button>
+        <button id="play-local">Two players, one keyboard</button>
+      </div>
+      <fieldset class="levels">
+        <legend>Computer skill</legend>
+        <label><input type="radio" name="level" value="easy"> Easy</label>
+        <label><input type="radio" name="level" value="normal" checked> Normal</label>
+        <label><input type="radio" name="level" value="hard"> Hard</label>
+      </fieldset>
+      <dl class="keys">
+        <dt>Alone</dt><dd>Arrows or WASD to steer, Space to shoot</dd>
+        <dt>Together</dt><dd><span class="c0">WASD + Space</span> against <span class="c1">Arrows + Enter</span></dd>
+        <dt>Pause</dt><dd>Esc</dd>
+      </dl>
+      <details id="tuning">
+        <summary>Tune the rules</summary>
+        <div id="knobs"></div>
+        <button id="reset-rules" type="button">Reset to defaults</button>
+      </details>
+      <section id="recent" hidden>
+        <h2>Recent games</h2>
+        <ol id="replays"></ol>
+      </section>
+    </section>
+
+    <section id="result" class="panel small" hidden>
+      <h2 id="result-title"></h2>
+      <p id="result-why"></p>
+      <div class="play">
+        <button id="again" class="primary">Play again</button>
+        <button id="watch">Watch replay</button>
+        <button id="share">Copy replay link</button>
+        <button class="to-menu">Menu</button>
+      </div>
+      <p id="save-status" role="status"></p>
+    </section>
+
+    <section id="paused" class="panel small" hidden>
+      <h2>Paused</h2>
+      <div class="play">
+        <button id="resume" class="primary">Resume</button>
+        <button class="to-menu">Quit to menu</button>
+      </div>
+    </section>
+
+    <section id="missing" class="panel small" hidden>
+      <h2 id="missing-title"></h2>
+      <p id="missing-why"></p>
+      <div class="play"><button class="to-menu primary">Menu</button></div>
+    </section>
+  </main>
+
+  <footer id="transport" hidden>
+    <button id="toggle">Pause</button>
+    <input id="seek" type="range" min="0" value="0" aria-label="Position in replay">
+    <output id="position"></output>
+    <select id="speed" aria-label="Playback speed">
+      <option value="0.25">¼×</option><option value="0.5">½×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <button id="copy-link">Copy link</button>
+    <button class="to-menu">Menu</button>
+  </footer>
+</body>
+</html>

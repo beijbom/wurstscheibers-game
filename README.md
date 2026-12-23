@@ -1,0 +1,49 @@
+# Wurstscheibers
+
+A two-player browser game. Each snake's tail grows forever and never disappears,
+so the arena fills up until somebody hits something. The edges wrap around.
+
+Missiles explode on whatever they hit. A head inside the blast dies, your own
+included. Tails are unharmed: they are just obstacles.
+
+## Run it
+
+Needs Node 20 or newer. There is nothing to install.
+
+    npm start        # http://localhost:4747
+    npm run dev      # same, restarts when server or shared code changes
+    npm test
+
+| | Steer | Shoot |
+|---|---|---|
+| Alone | Arrows or WASD | Space or Enter |
+| Two players, left | WASD | Space |
+| Two players, right | Arrows | Enter |
+
+Esc pauses. "Tune the rules" in the menu changes speed, blast size, reload time
+and arena size.
+
+Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).
+
+## How it fits together
+
+    shared/sim.js      the rules: deterministic, one step per tick
+    shared/session.js  a running game; records every input
+    shared/replay.js   plays and verifies recordings
+    shared/bot.js      the computer player
+    server/            serves the game, stores replays as JSON files
+    client/            drawing, keyboard, sound, screens
+
+**Replays** store the rules in force plus each input and its tick, not video, so
+a game is a few KB. The server replays every upload and works out the winner
+itself. Each game gets a link, `/r/<id>`. Games you quit are saved as unfinished,
+and games finished while the server is down upload later.
+
+If you change `sim.js` so that an old game would play out differently, bump
+`SIM_VERSION`. Changing default numbers is safe, because each replay carries its own.
+
+## Not built yet
+
+Online play and the lobby. The plan is for the server to run `GameSession` as the
+referee: browsers send inputs over a WebSocket, the server ticks the game and
+broadcasts the inputs, and the recording is saved where the game is run.
