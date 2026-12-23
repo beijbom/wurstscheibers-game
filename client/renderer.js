@@ -4,15 +4,9 @@ import { DX, DY, BOX_SIZE, MEGA, PIXIE, SCHIEBER, RAPID, inBlast } from '/shared
 
 export const COLORS = ['#f2b61f', '#ff5a47'];
 const HEAD = '#ffffff';
-const BOX = '#c4102e';
+const BOX = '#ff0000'; // all alike: you find out what it is by taking it
 export const BOX_NAMES = {
   [MEGA]: 'Mega Blaster', [PIXIE]: 'Pixie Blaster', [SCHIEBER]: 'Wurst Schieber', [RAPID]: 'Rapid Fire',
-};
-const GLYPHS = { // 5×5 pixels
-  [MEGA]: ['.###.', '#####', '#####', '#####', '.###.'],
-  [PIXIE]: ['.....', '.....', '..#..', '.....', '.....'],
-  [SCHIEBER]: ['#.#.#', '#.#.#', '.....', '.#.#.', '.#.#.'],
-  [RAPID]: ['..#..', '.....', '..#..', '.....', '..#..'],
 };
 const THICKNESS = 0.72; // of a cell; the gap keeps parallel tails readable
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -129,10 +123,6 @@ export class Renderer {
     for (const box of state.boxes) {
       ctx.fillStyle = BOX;
       ctx.fillRect(box.x * c, box.y * c, BOX_SIZE * c, BOX_SIZE * c);
-      ctx.fillStyle = HEAD;
-      GLYPHS[box.kind].forEach((row, gy) => [...row].forEach((pixel, gx) => {
-        if (pixel === '#') ctx.fillRect((box.x + 1 + gx) * c, (box.y + 1 + gy) * c, c, c);
-      }));
     }
 
     state.players.forEach((p, i) => {

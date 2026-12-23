@@ -3,7 +3,7 @@
 // online play will too. No clocks, no Math.random, no DOM.
 
 // Bump whenever a change here would make an old replay play out differently.
-export const SIM_VERSION = 3;
+export const SIM_VERSION = 4;
 
 export const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3, FIRE = 4, RELEASE = 5;
 export const DX = [0, 1, 0, -1];
@@ -13,7 +13,7 @@ const MAX_QUEUED_TURNS = 3;
 // Boxes. Driving into one changes that player's weapons for the rest of the round.
 export const MEGA = 'mega', PIXIE = 'pixie', SCHIEBER = 'schieber', RAPID = 'rapid';
 export const BOX_KINDS = [MEGA, PIXIE, SCHIEBER, RAPID];
-export const BOX_SIZE = 7;     // cells per side
+export const BOX_SIZE = 5;     // cells per side
 const MAX_BOXES = 4;           // waiting on the board at once
 const BOX_HEAD_DISTANCE = 15;  // never appear closer to a head than this
 const MEGA_FACTOR = 2, PIXIE_FACTOR = 0.4;
@@ -28,7 +28,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   tickRate: 36,         // ticks per second; a snake moves one cell per tick
   missileSpeed: 4,      // cells per tick
   blastRadius: 7,       // cells
-  cooldown: 45,         // ticks between shots
+  cooldown: 22,         // ticks between shots
   boxEvery: 180,        // ticks between new boxes; 0 = no boxes
   blastCarves: true,    // explosions remove the tail cells they reach
 });

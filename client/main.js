@@ -145,12 +145,12 @@ const KNOBS = [
   ['tickRate', 'Snake speed', 10, 80, 2, (n) => `${n} cells/s`],
   ['missileSpeed', 'Missile speed', 2, 12, 1, (n) => `${n}× snake`],
   ['blastRadius', 'Blast radius', 1, 25, 1, (n) => `${n} cells`],
-  ['cooldown', 'Reload time', 5, 200, 5, seconds],
+  ['cooldown', 'Reload time', 5, 120, 1, seconds],
   ['boxEvery', 'New box every', 0, 720, 18, (n, c) => (n ? seconds(n, c) : 'never')],
   ['width', 'Arena size', 96, 384, 32, (n, c) => `${c.width}×${c.height}`],
 ];
 let config = { ...DEFAULT_CONFIG };
-try { config = normalizeConfig(JSON.parse(localStorage.getItem('wurst.rules.v2')) ?? {}); } catch { /* defaults */ }
+try { config = normalizeConfig(JSON.parse(localStorage.getItem('wurst.rules.v3')) ?? {}); } catch { /* defaults */ }
 const rules = () => ({ ...config });
 
 function buildKnobs() {
@@ -158,7 +158,10 @@ function buildKnobs() {
   const change = (key, value) => {
     config[key] = value;
     if (key === 'width') config.height = Math.round((value * 9) / 16);
-    try { localStorage.setItem('wurst.rules.v2', JSON.stringify(config)); } catch { /* not saved */ }
+    try {
+      const changed = Object.entries(config).filter(([k, v]) => v !== DEFAULT_CONFIG[k]);
+      localStorage.setItem('wurst.rules.v3', JSON.stringify(Object.fromEntries(changed)));
+    } catch { /* not saved */ }
     refresh.forEach((f) => f());
   };
   const rows = KNOBS.map(([key, name, min, max, stepBy, format]) => {
@@ -179,7 +182,7 @@ function buildKnobs() {
 }
 $('reset-rules').onclick = () => {
   config = { ...DEFAULT_CONFIG };
-  localStorage.removeItem('wurst.rules.v2');
+  localStorage.removeItem('wurst.rules.v3');
   buildKnobs();
 };
 

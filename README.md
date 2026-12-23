@@ -9,7 +9,7 @@ they can't pass through. A head inside the blast dies, your own included. Any
 tail inside the blast is destroyed, so you can shoot your way out of a corner.
 A blast also sets off every missile it touches.
 
-Drive into a red box to change your own weapons for the rest of the round:
+Red boxes all look alike. Drive into one to change your own weapons for the rest of the round:
 
 | Box | Effect |
 |---|---|
