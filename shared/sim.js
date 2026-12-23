@@ -3,7 +3,7 @@
 // online play will too. No clocks, no Math.random, no DOM.
 
 // Bump whenever a change here would make an old replay play out differently.
-export const SIM_VERSION = 4;
+export const SIM_VERSION = 5;
 
 export const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3, FIRE = 4, RELEASE = 5;
 export const DX = [0, 1, 0, -1];
@@ -17,7 +17,9 @@ export const BOX_SIZE = 5;     // cells per side
 const MAX_BOXES = 4;           // waiting on the board at once
 const BOX_HEAD_DISTANCE = 15;  // never appear closer to a head than this
 const MEGA_FACTOR = 2, PIXIE_FACTOR = 0.4;
-const VOLLEY = [0, -2, 2, -4, 4]; // Wurst Schieber: sideways offset of each shot
+// Wurst Schieber: sideways offset of each shot. Also just beyond the standard
+// blast radius, so each shot does its own damage.
+const VOLLEY = [0, -8, 8, -16, 16];
 // Rapid Fire: cells from one shot to the next. Just more than the standard blast
 // radius, so shots only set each other off once a Mega Blaster is in play.
 const RAPID_SPACING = 9;
@@ -104,7 +106,7 @@ export function inBlast(blast, x, y) {
   return (x - blast.x) ** 2 + (y - blast.y) ** 2 <= blast.radius ** 2;
 }
 
-/** Ticks between shots while holding the key with Rapid Fire. */
+/** Ticks between shots with Rapid Fire. */
 export function rapidInterval(config) {
   return Math.ceil(RAPID_SPACING / (config.missileSpeed - 1)); // the shooter moves too
 }
@@ -240,7 +242,7 @@ export function step(state, actions = []) {
   for (const m of state.missiles) if (grid[m.y * w + m.x]) explode(m);
   resolveBlasts();
   players.forEach((p, i) => {
-    if (!p.alive || p.cooldown > 0 || !(wantsFire[i] || (p.rapid && p.firing))) return;
+    if (!p.alive || p.cooldown > 0 || !(wantsFire[i] || p.firing)) return;
     p.cooldown = p.rapid ? rapidInterval(config) : config.cooldown;
     for (const side of p.schieber ? VOLLEY : [0]) {
       const x = p.x + DY[p.dir] * side, y = p.y + DX[p.dir] * side;

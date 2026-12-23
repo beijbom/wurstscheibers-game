@@ -15,8 +15,8 @@ Red boxes all look alike. Drive into one to change your own weapons for the rest
 |---|---|
 | Mega Blaster | Your blast radius doubles |
 | Pixie Blaster | Your blast radius shrinks to 40% |
-| Wurst Schieber | You fire five shots side by side |
-| Rapid Fire | Hold the key to keep shooting |
+| Wurst Schieber | You fire five shots at once, spread wide |
+| Rapid Fire | You shoot much faster |
 
 Rapid Fire shots are spaced just beyond the normal blast radius. With your own
 Mega Blaster they set each other off, all the way back to your own head.
@@ -35,7 +35,7 @@ Needs Node 20 or newer. There is nothing to install.
 | Two players, left | WASD | Space |
 | Two players, right | Arrows | Enter |
 
-Esc pauses. "Tune the rules" in the menu changes speed, blast size, reload time
+Hold the shoot key to keep shooting. Esc pauses. "Tune the rules" in the menu changes speed, blast size, reload time
 and arena size.
 
 Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).

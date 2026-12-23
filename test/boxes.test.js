@@ -44,7 +44,7 @@ test('Wurst Schieber fires five shots side by side', () => {
   const s = arena();
   pickUp(s, 0, 'schieber');
   step(s, [[0, FIRE]]);
-  assert.deepEqual(s.missiles.map((m) => m.y).sort(), [56, 58, 60, 62, 64]);
+  assert.deepEqual(s.missiles.map((m) => m.y).sort(), [44, 52, 60, 68, 76]);
   assert.equal(new Set(s.missiles.map((m) => m.x)).size, 1);
 });
 
@@ -62,11 +62,14 @@ test('Rapid Fire shoots while held and stops on release', () => {
   assert.equal(s.nextMissileId, fired);
 });
 
-test('without Rapid Fire, holding the key fires once', () => {
+test('holding the key shoots at the normal reload pace, until released', () => {
   const s = arena({ cooldown: 5 });
   step(s, [[0, FIRE]]);
-  for (let i = 0; i < 12; i++) step(s);
-  assert.equal(s.nextMissileId, 2);
+  for (let i = 0; i < 10; i++) step(s);
+  assert.equal(s.nextMissileId, 4); // ticks 0, 5 and 10
+  step(s, [[0, RELEASE]]);
+  for (let i = 0; i < 8; i++) step(s);
+  assert.equal(s.nextMissileId, 4);
 });
 
 const holdFire = (...kinds) => {
