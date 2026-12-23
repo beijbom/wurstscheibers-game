@@ -1,11 +1,11 @@
-import { DEFAULT_CONFIG, FIRE, RELEASE, SIM_VERSION, normalizeConfig } from '/shared/sim.js';
+import { DEFAULT_CONFIG, FIRE, RELEASE, normalizeConfig } from '/shared/sim.js';
 import { GameSession } from '/shared/session.js';
 import { ReplayPlayer } from '/shared/replay.js';
 import { createBot } from '/shared/bot.js';
 import { BOX_NAMES, Renderer } from './renderer.js';
 import { readKey } from './input.js';
 import { beep, playEvents } from './sound.js';
-import { loadReplay, recentReplays, saveForLater, saveReplay, sendPending } from './api.js';
+import { loadReplay, recentGames, saveForLater, saveReplay, sendPending } from './api.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new Renderer($('arena'));
@@ -111,10 +111,8 @@ function showMenu() {
 }
 
 async function listRecent() {
-  try {
-    await lastSave;
-    await sendPending();
-    const games = await recentReplays();
+  const show = () => {
+    const games = recentGames();
     $('recent').hidden = !games.length;
     $('replays').replaceChildren(...games.slice(0, 8).map((g) => {
       const li = document.createElement('li'), a = document.createElement('a');
@@ -134,9 +132,11 @@ async function listRecent() {
       li.append(a);
       return li;
     }));
-  } catch {
-    $('recent').hidden = true;
-  }
+  };
+  show();
+  await lastSave;
+  await sendPending();
+  show();
 }
 
 // ---------- rules panel ----------
@@ -302,11 +302,15 @@ async function openReplay(id, { push = true } = {}) {
   setView({ frame() {} }, { hud: false });
   showPanel(null);
   const ticket = navigation;
-  let replay, problem;
+  let replay, rules, problem;
   try {
-    replay = await loadReplay(id);
-    if (!replay) problem = ['Replay not found', 'The link may be incomplete, or the replay was deleted.'];
-    else if (replay.simVersion !== SIM_VERSION) problem = ['Replay too old', 'It was recorded under earlier rules this version can no longer play.'];
+    const loaded = await loadReplay(id);
+    ({ replay, rules } = loaded);
+    problem = {
+      missing: ['Replay not found', 'The link may be incomplete, or the replay was deleted.'],
+      outdated: ['Replay needs other rules', "It was recorded with rules this page doesn't have. Reloading may help."],
+      damaged: ['Replay is damaged', "Its recording doesn't add up, so it can't be played."],
+    }[loaded.problem];
   } catch (error) {
     problem = ["Couldn't load the replay", error.message];
   }
@@ -317,7 +321,7 @@ async function openReplay(id, { push = true } = {}) {
     return;
   }
 
-  const playback = new ReplayPlayer(replay);
+  const playback = new ReplayPlayer(replay, rules);
   const rate = replay.config.tickRate;
   let playing = true;
   const run = ticker(rate, () => {

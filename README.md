@@ -46,17 +46,28 @@ Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).
     shared/sim.js      the rules: deterministic, one step per tick
     shared/session.js  a running game; records every input
     shared/replay.js   plays and verifies recordings
+    shared/versions.js finds the right rules for older replays
     shared/bot.js      the computer player
     server/            serves the game, stores replays as JSON files
     client/            drawing, keyboard, sound, screens
 
 **Replays** store the rules in force, the random seed and each input and its tick, not video, so
-a game is a few KB. The server replays every upload and works out the winner
-itself. Each game gets a link, `/r/<id>`. Games you quit are saved as unfinished,
-and games finished while the server is down upload later.
+a game is a few KB. Whoever opens one replays it to check it and find the winner.
+Each game gets a link, `/r/<id>`. Games you quit are saved as unfinished, and
+games finished while offline upload later. "Recent games" is kept in the browser.
 
-If you change `sim.js` so that an old game would play out differently, bump
-`SIM_VERSION`. Changing default numbers is safe, because each replay carries its own.
+If you change `sim.js` so that an old game would play out differently, archive the
+old rules first: see `shared/versions.js`. A test fails if you forget. Changing
+default numbers is safe, because each replay carries its own.
+
+## Hosting
+
+The public version is static files on Firebase Hosting, with replays in Firestore
+(`firestore.rules` says who may do what). There is no server of ours in it.
+
+    firebase deploy
+
+This builds `dist/` first. The Node server is for local play, and later online play.
 
 ## Not built yet
 

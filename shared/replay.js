@@ -1,15 +1,30 @@
 // A replay is the config, random seed and every input, not a video: a few KB per game.
-import { SIM_VERSION, RELEASE, createState, step, hashState, normalizeConfig } from './sim.js';
+// Rules modules are passed in, so old replays can run on the rules they were
+// made with (see versions.js).
+import * as current from './sim.js';
+
+const ID_LETTERS = '23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+export const REPLAY_ID = /^[2-9a-zA-Z]{10}$/;
+
+export function newReplayId() {
+  let id = '';
+  while (id.length < 10) {
+    const [byte] = crypto.getRandomValues(new Uint8Array(1));
+    if (byte < ID_LETTERS.length * 4) id += ID_LETTERS[byte % ID_LETTERS.length]; // no bias
+  }
+  return id;
+}
 
 /** Steps through a recorded game; can jump to any tick. */
 export class ReplayPlayer {
-  constructor(replay) {
+  constructor(replay, rules = current) {
+    this.rules = rules;
     this.replay = replay;
     this.restart();
   }
 
   restart() {
-    this.state = createState(this.replay.config, this.replay.seed);
+    this.state = this.rules.createState(this.replay.config, this.replay.seed);
     this.cursor = 0;
   }
 
@@ -23,7 +38,7 @@ export class ReplayPlayer {
       const [, player, action] = inputs[this.cursor++];
       actions.push([player, action]);
     }
-    return step(this.state, actions);
+    return this.rules.step(this.state, actions);
   }
 }
 
@@ -34,7 +49,8 @@ const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
  * Check an untrusted replay by playing it. Returns a clean copy with the result
  * worked out from the inputs, so a client can't claim a win it didn't earn.
  */
-export function verifyReplay(raw) {
+export function verifyReplay(raw, rules = current) {
+  const { SIM_VERSION, RELEASE, hashState, normalizeConfig } = rules;
   const fail = (why) => { throw new Error(`Invalid replay: ${why}`); };
   if (!raw || typeof raw !== 'object') fail('not an object');
   if (raw.simVersion !== SIM_VERSION) fail(`sim version ${raw.simVersion}, expected ${SIM_VERSION}`);
@@ -57,7 +73,7 @@ export function verifyReplay(raw) {
   });
 
   const replay = { simVersion: SIM_VERSION, config, seed: raw.seed, players, inputs, ticks: raw.ticks };
-  const playback = new ReplayPlayer(replay);
+  const playback = new ReplayPlayer(replay, rules);
   while (!playback.done) playback.tick();
   const end = playback.state;
   if (end.tick !== raw.ticks) fail('game ended before the recording did');

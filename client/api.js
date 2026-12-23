@@ -1,50 +1,61 @@
-// Talks to the replay server. Games that can't be uploaded wait in this
-// browser and are sent the next time the page loads.
-const PENDING = 'wurst.pending';
+// Replays from the game's point of view: uploads with retry, checked downloads,
+// and the list of games played in this browser.
+import { REPLAY_ID, newReplayId, verifyReplay } from '/shared/replay.js';
+import { rulesFor } from '/shared/versions.js';
+import * as backend from './backend.js';
 
-const readPending = () => {
-  try { return JSON.parse(localStorage.getItem(PENDING)) ?? []; } catch { return []; }
+const PENDING = 'wurst.pending.v2', RECENT = 'wurst.recent';
+
+const read = (key) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? []; } catch { return []; }
 };
-const writePending = (list) => {
-  try { localStorage.setItem(PENDING, JSON.stringify(list)); return true; } catch { return false; }
+const write = (key, list) => {
+  try { localStorage.setItem(key, JSON.stringify(list)); return true; } catch { return false; }
 };
-export const saveForLater = (replay) => writePending([...readPending(), replay].slice(-50));
 
-async function upload(replay) {
-  const res = await fetch('/api/replays', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(replay),
-  });
-  if (res.ok) return (await res.json()).id;
-  const error = new Error((await res.json().catch(() => ({}))).error ?? `Server said ${res.status}`);
-  error.rejected = res.status === 422 || res.status === 413; // retrying won't help
-  throw error;
-}
+/** Keep a replay in this browser; it is uploaded the next time the menu opens. */
+export const saveForLater = (replay, id = newReplayId()) =>
+  write(PENDING, [...read(PENDING), { id, replay }].slice(-50));
 
-export async function saveReplay(replay) {
+/** Upload a finished game. Resolves to its id. */
+export async function saveReplay(replay, id = newReplayId()) {
   try {
-    return await upload(replay);
+    await backend.save(id, replay);
   } catch (error) {
-    if (!error.rejected) error.queued = saveForLater(replay);
+    if (!error.rejected) error.queued = saveForLater(replay, id);
     throw error;
   }
+  const rules = await rulesFor(replay.simVersion);
+  if (rules) {
+    const { players, ticks, config, result } = verifyReplay(replay, rules);
+    const game = { id, createdAt: new Date().toISOString(), players, result, ticks, tickRate: config.tickRate };
+    write(RECENT, [game, ...read(RECENT)].slice(0, 20));
+  }
+  return id;
 }
 
 export async function sendPending() {
-  const waiting = readPending();
+  const waiting = read(PENDING);
   if (!waiting.length) return;
-  writePending([]);
-  for (const replay of waiting) await saveReplay(replay).catch((e) => console.warn(e.message));
+  write(PENDING, []);
+  for (const { id, replay } of waiting) await saveReplay(replay, id).catch((e) => console.warn(e.message));
 }
 
+/**
+ * Load a shared replay. Gives { replay, rules }, or { problem } if it is
+ * 'missing', 'outdated' or 'damaged'. Anyone can upload, so check it here.
+ */
 export async function loadReplay(id) {
-  const res = await fetch(`/api/replays/${encodeURIComponent(id)}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Server said ${res.status}`);
-  return res.json();
+  const raw = REPLAY_ID.test(id) ? await backend.load(id) : null;
+  if (!raw) return { problem: 'missing' };
+  const rules = await rulesFor(raw.simVersion);
+  if (!rules) return { problem: 'outdated' };
+  try {
+    return { replay: verifyReplay(raw, rules), rules };
+  } catch (error) {
+    console.warn(error.message);
+    return { problem: 'damaged' };
+  }
 }
 
-export async function recentReplays() {
-  const res = await fetch('/api/replays');
-  if (!res.ok) throw new Error(`Server said ${res.status}`);
-  return res.json();
-}
+export const recentGames = () => read(RECENT);

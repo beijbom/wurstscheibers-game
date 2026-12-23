@@ -4,7 +4,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verifyReplay } from '../shared/replay.js';
+import { REPLAY_ID, verifyReplay } from '../shared/replay.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = {
@@ -27,7 +27,9 @@ async function handle(req, res, store) {
   const { pathname } = new URL(req.url, 'http://localhost');
   const get = req.method === 'GET' || req.method === 'HEAD';
 
-  if (pathname === '/api/replays' && req.method === 'POST') {
+  const id = pathname.match(/^\/api\/replays\/([^/]+)$/)?.[1];
+  if (id && req.method === 'PUT') {
+    if (!REPLAY_ID.test(id)) return json(res, 400, { error: 'Bad replay id' });
     const body = await readBody(req);
     if (body === null) return json(res, 413, { error: 'Replay too large' });
     let replay;
@@ -36,11 +38,10 @@ async function handle(req, res, store) {
     } catch (error) {
       return json(res, 422, { error: error.message });
     }
-    return json(res, 201, { id: await store.save(replay) });
+    return await store.save(id, replay) ? json(res, 201, { id }) : json(res, 409, { error: 'Already saved' });
   }
-  if (pathname === '/api/replays' && get) return json(res, 200, store.recent());
-  if (pathname.startsWith('/api/replays/') && get) {
-    const replay = await store.load(pathname.slice('/api/replays/'.length));
+  if (id && get) {
+    const replay = await store.load(id);
     return replay ? json(res, 200, replay) : json(res, 404, { error: 'No such replay' });
   }
   if (pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });

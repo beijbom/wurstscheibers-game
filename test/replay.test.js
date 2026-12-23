@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { GameSession } from '../shared/session.js';
-import { verifyReplay } from '../shared/replay.js';
+import { newReplayId, verifyReplay } from '../shared/replay.js';
 import { createBot } from '../shared/bot.js';
 import { openStore } from '../server/store.js';
 import { createApp } from '../server/app.js';
@@ -56,26 +56,26 @@ test('tampered replays are rejected', () => {
   assert.throws(() => verifyReplay(null));
 });
 
-test('the server stores, lists and returns replays', async (t) => {
+test('the server stores and returns replays', async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'wurst-'));
   const server = createApp(await openStore(dir));
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   t.after(async () => { server.closeAllConnections(); server.close(); await rm(dir, { recursive: true }); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const post = (body) => fetch(`${base}/api/replays`, { method: 'POST', body });
+  const put = (id, body) => fetch(`${base}/api/replays/${id}`, { method: 'PUT', body });
 
-  const session = botGame(5);
-  const created = await post(JSON.stringify(session.toReplay()));
-  assert.equal(created.status, 201);
-  const { id } = await created.json();
+  const session = botGame(5), id = newReplayId();
+  assert.equal((await put(id, JSON.stringify(session.toReplay()))).status, 201);
+  assert.equal((await put(id, JSON.stringify(botGame(6).toReplay()))).status, 409); // never overwritten
   const loaded = await (await fetch(`${base}/api/replays/${id}`)).json();
   assert.equal(loaded.result.winner, session.state.winner);
-  assert.equal((await (await fetch(`${base}/api/replays`)).json())[0].id, id);
-  assert.equal((await openStore(dir)).recent()[0].id, id); // survives a restart
+  assert.equal(loaded.seed, 5);
 
-  assert.equal((await post('{nope')).status, 422);
-  assert.equal((await post('x'.repeat(1_100_000))).status, 413);
+  assert.equal((await put(newReplayId(), '{nope')).status, 422);
+  assert.equal((await put(newReplayId(), 'x'.repeat(1_100_000))).status, 413);
+  assert.equal((await put('bad..id', '{}')).status, 400);
   assert.equal((await fetch(`${base}/api/replays/zzzzzzzzzz`)).status, 404);
+  assert.equal((await fetch(`${base}/api/replays`)).status, 404); // no public list
   assert.equal((await fetch(`${base}/client/..%2fpackage.json`)).status, 404);
   assert.equal((await fetch(`${base}/r/${id}`)).status, 200);
 });
