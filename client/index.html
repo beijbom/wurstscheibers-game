@@ -22,29 +22,36 @@
     <section id="menu" class="panel" hidden>
       <h1>Wurst&shy;scheibers</h1>
       <p class="lede">Your tail never stops growing. Don't hit it.</p>
-      <label class="name c0">Your name
-        <input id="player0" maxlength="16" placeholder="Mustard" autocomplete="nickname" spellcheck="false">
-      </label>
-      <p class="note">Names and replays are public.</p>
-      <div class="mode">
-        <button id="play-bot" class="primary">Play the computer</button>
-        <fieldset class="levels">
-          <legend>Computer skill</legend>
-          <label><input type="radio" name="level" value="harmless"> Harmless</label>
-          <label><input type="radio" name="level" value="easy"> Easy</label>
-          <label><input type="radio" name="level" value="normal" checked> Normal</label>
-          <label><input type="radio" name="level" value="hard"> Hard</label>
-        </fieldset>
-      </div>
-      <div class="mode">
-        <button id="play-local">Two players, one keyboard</button>
-        <label class="name c1">Second player's name
+      <fieldset class="toggle">
+        <legend class="hidden">Opponent</legend>
+        <label><input type="radio" name="mode" value="bot" checked><span>Play the computer</span></label>
+        <label><input type="radio" name="mode" value="local"><span>Two players</span></label>
+      </fieldset>
+      <div class="names">
+        <label class="name c0">Your name
+          <input id="player0" maxlength="16" placeholder="Mustard" autocomplete="nickname" spellcheck="false">
+        </label>
+        <label class="name c1" data-mode="local">Second player's name
           <input id="player1" maxlength="16" placeholder="Ketchup" autocomplete="off" spellcheck="false">
         </label>
       </div>
-      <dl class="keys">
-        <dt>Alone</dt><dd>Arrows or WASD to steer, Space to shoot (hold to repeat)</dd>
-        <dt>Together</dt><dd><span class="c0">WASD + Space</span> against <span class="c1">Arrows + Enter</span></dd>
+      <p class="note">Names and replays are public.</p>
+      <fieldset class="levels" data-mode="bot">
+        <legend>Computer skill</legend>
+        <label><input type="radio" name="level" value="harmless"> Harmless</label>
+        <label><input type="radio" name="level" value="easy"> Easy</label>
+        <label><input type="radio" name="level" value="normal" checked> Normal</label>
+        <label><input type="radio" name="level" value="hard"> Hard</label>
+      </fieldset>
+      <button id="play" class="primary">Play</button>
+      <dl class="keys" data-mode="bot">
+        <dt>Steer</dt><dd>Arrows or WASD</dd>
+        <dt>Shoot</dt><dd>Space, hold to repeat</dd>
+        <dt>Pause</dt><dd>Esc</dd>
+      </dl>
+      <dl class="keys" data-mode="local">
+        <dt>Steer</dt><dd><span class="c0">WASD</span> and <span class="c1">Arrows</span></dd>
+        <dt>Shoot</dt><dd><span class="c0">Space</span> and <span class="c1">Enter</span>, hold to repeat</dd>
         <dt>Pause</dt><dd>Esc</dd>
       </dl>
       <details>

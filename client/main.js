@@ -14,7 +14,6 @@ const COUNTDOWN_STEP = 500; // ms
 
 let view = null;      // the running view: { frame(ms), key?(event), leave?() }
 let navigation = 0;   // guards against a slow replay load landing on a newer screen
-let lastMode = 'bot';
 let lastSave = Promise.resolve(); // so the menu can list a game that was just quit
 let wins = [0, 0];
 
@@ -149,12 +148,27 @@ async function listRecent() {
   }));
 }
 
+// ---------- mode ----------
+const chosenMode = () => document.querySelector('[name=mode]:checked').value;
+function showMode() {
+  for (const part of document.querySelectorAll('[data-mode]')) part.hidden = part.dataset.mode !== chosenMode();
+}
+for (const option of document.querySelectorAll('[name=mode]')) {
+  option.onchange = () => {
+    showMode();
+    try { localStorage.setItem('wurst.mode', option.value); } catch { /* not remembered */ }
+  };
+  try { if (localStorage.getItem('wurst.mode') === option.value) option.checked = true; } catch { /* default */ }
+}
+showMode();
+
 // ---------- names ----------
 const DEFAULT_NAMES = ['Mustard', 'Ketchup'];
 const playerName = (i) => cleanName($(`player${i}`).value) || DEFAULT_NAMES[i];
 DEFAULT_NAMES.forEach((_, i) => {
   const input = $(`player${i}`), key = `wurst.name${i}`;
   try { input.value = localStorage.getItem(key) ?? ''; } catch { /* not remembered */ }
+  input.onkeydown = (event) => { if (event.key === 'Enter') { event.preventDefault(); $('play').click(); } };
   input.oninput = () => { try { localStorage.setItem(key, input.value); } catch { /* not remembered */ } };
 });
 
@@ -206,9 +220,8 @@ $('reset-rules').onclick = () => {
 };
 
 // ---------- playing ----------
-function startGame(mode) {
-  lastMode = mode;
-  const twoPlayers = mode === 'local';
+function startGame() {
+  const twoPlayers = chosenMode() === 'local';
   const level = document.querySelector('[name=level]:checked').value;
   const players = twoPlayers
     ? [0, 1].map((i) => ({ name: playerName(i), kind: 'human' }))
@@ -388,9 +401,8 @@ function route() {
   else showMenu();
 }
 
-$('play-bot').onclick = () => { wins = [0, 0]; startGame('bot'); };
-$('play-local').onclick = () => { wins = [0, 0]; startGame('local'); };
-$('again').onclick = () => startGame(lastMode);
+$('play').onclick = () => { wins = [0, 0]; startGame(); };
+$('again').onclick = startGame;
 $('resume').onclick = () => view.resume();
 for (const button of document.querySelectorAll('.to-menu')) button.onclick = showMenu;
 window.addEventListener('keydown', (event) => view?.key?.(event));

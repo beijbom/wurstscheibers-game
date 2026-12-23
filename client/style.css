@@ -45,16 +45,21 @@ button.primary { background: var(--p0); border-color: var(--p0); color: #14110a;
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 input { accent-color: var(--p0); }
 
+.names { display: flex; flex-wrap: wrap; gap: 12px 16px; }
 .name input {
   display: block; width: 210px; font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); padding: 6px 10px;
 }
-.name + .note { margin: 6px 0 16px; }
-.mode { border-top: 1px solid var(--line); padding: 16px 0; }
-.mode .levels { margin: 12px 0 0; }
-.mode .name { display: block; margin-top: 12px; }
-.mode + .keys { border-top: 1px solid var(--line); padding-top: 16px; }
+.names + .note { margin: 6px 0 0; }
+#play { min-width: 210px; margin: 18px 0 20px; }
+.hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 fieldset { border: 0; padding: 0; margin: 18px 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+fieldset.toggle { display: inline-flex; gap: 0; margin: 0 0 18px; border: 1px solid var(--line); }
+.toggle label { position: relative; cursor: pointer; }
+.toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.toggle span { display: block; padding: 8px 16px; color: var(--dim); }
+.toggle input:checked + span { background: var(--text); color: var(--bg); font-weight: 700; }
+.toggle input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
 legend { padding: 0; color: var(--dim); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 18px; }
 dt { color: var(--dim); } dd { margin: 0; }
@@ -76,3 +81,4 @@ summary { cursor: pointer; }
 #seek { flex: 1; min-width: 140px; }
 #position { color: var(--dim); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .charge { display: none; } #knobs label { grid-template-columns: 1fr 1fr; } }
+.levels { margin-bottom: 0; }
