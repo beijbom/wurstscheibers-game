@@ -45,13 +45,15 @@ button.primary { background: var(--p0); border-color: var(--p0); color: #14110a;
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 input { accent-color: var(--p0); }
 
-.names { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 18px; }
-.names label { color: var(--dim); }
-.names input {
-  display: block; width: 190px; font: inherit; color: var(--text); background: var(--bg);
+.name input {
+  display: block; width: 210px; font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); padding: 6px 10px;
 }
-.names .note { flex-basis: 100%; margin: 0; }
+.name + .note { margin: 6px 0 16px; }
+.mode { border-top: 1px solid var(--line); padding: 16px 0; }
+.mode .levels { margin: 12px 0 0; }
+.mode .name { display: block; margin-top: 12px; }
+.mode + .keys { border-top: 1px solid var(--line); padding-top: 16px; }
 fieldset { border: 0; padding: 0; margin: 18px 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 legend { padding: 0; color: var(--dim); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 18px; }
