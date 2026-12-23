@@ -16,6 +16,9 @@ body { display: flex; flex-direction: column; background: var(--bg); color: var(
 .wins { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .charge { width: 72px; height: 6px; background: var(--line); }
 .charge i { display: block; height: 100%; background: currentColor; transform-origin: left; }
+.powers { font-size: 13px; }
+.boxes { margin: 10px 0; }
+.note { margin: 0 0 14px; color: var(--dim); }
 #clock { color: var(--dim); font-variant-numeric: tabular-nums; }
 
 #stage { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }

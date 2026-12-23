@@ -1,5 +1,5 @@
-// A replay is the config plus every input, not a video: a few KB per game.
-import { SIM_VERSION, FIRE, createState, step, hashState, normalizeConfig } from './sim.js';
+// A replay is the config, random seed and every input, not a video: a few KB per game.
+import { SIM_VERSION, RELEASE, createState, step, hashState, normalizeConfig } from './sim.js';
 
 /** Steps through a recorded game; can jump to any tick. */
 export class ReplayPlayer {
@@ -9,7 +9,7 @@ export class ReplayPlayer {
   }
 
   restart() {
-    this.state = createState(this.replay.config);
+    this.state = createState(this.replay.config, this.replay.seed);
     this.cursor = 0;
   }
 
@@ -39,6 +39,7 @@ export function verifyReplay(raw) {
   if (!raw || typeof raw !== 'object') fail('not an object');
   if (raw.simVersion !== SIM_VERSION) fail(`sim version ${raw.simVersion}, expected ${SIM_VERSION}`);
   const config = normalizeConfig(raw.config);
+  if (!isInt(raw.seed, 0, 2 ** 32 - 1)) fail('bad seed');
   if (!isInt(raw.ticks, 0, MAX_TICKS)) fail('bad length');
   if (!Array.isArray(raw.players) || raw.players.length !== 2) fail('needs two players');
   const players = raw.players.map((p) => ({
@@ -50,12 +51,12 @@ export function verifyReplay(raw) {
   const inputs = raw.inputs.map((entry) => {
     if (!Array.isArray(entry)) fail('bad input');
     const [tick, player, action] = entry;
-    if (!isInt(tick, last, raw.ticks) || !isInt(player, 0, 1) || !isInt(action, 0, FIRE)) fail('bad input');
+    if (!isInt(tick, last, raw.ticks) || !isInt(player, 0, 1) || !isInt(action, 0, RELEASE)) fail('bad input');
     last = tick;
     return [tick, player, action];
   });
 
-  const replay = { simVersion: SIM_VERSION, config, players, inputs, ticks: raw.ticks };
+  const replay = { simVersion: SIM_VERSION, config, seed: raw.seed, players, inputs, ticks: raw.ticks };
   const playback = new ReplayPlayer(replay);
   while (!playback.done) playback.tick();
   const end = playback.state;

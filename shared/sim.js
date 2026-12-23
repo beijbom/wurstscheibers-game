@@ -1,14 +1,26 @@
 // The rules of Wurstscheibers. Pure, integer-only and deterministic: the same
-// config plus the same inputs always gives the same game. Replays rely on
-// this, and online play will too. No clocks, no randomness, no DOM.
+// config, seed and inputs always give the same game. Replays rely on this, and
+// online play will too. No clocks, no Math.random, no DOM.
 
 // Bump whenever a change here would make an old replay play out differently.
-export const SIM_VERSION = 2;
+export const SIM_VERSION = 3;
 
-export const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3, FIRE = 4;
+export const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3, FIRE = 4, RELEASE = 5;
 export const DX = [0, 1, 0, -1];
 export const DY = [-1, 0, 1, 0];
 const MAX_QUEUED_TURNS = 3;
+
+// Boxes. Driving into one changes that player's weapons for the rest of the round.
+export const MEGA = 'mega', PIXIE = 'pixie', SCHIEBER = 'schieber', RAPID = 'rapid';
+export const BOX_KINDS = [MEGA, PIXIE, SCHIEBER, RAPID];
+export const BOX_SIZE = 7;     // cells per side
+const MAX_BOXES = 4;           // waiting on the board at once
+const BOX_HEAD_DISTANCE = 15;  // never appear closer to a head than this
+const MEGA_FACTOR = 2, PIXIE_FACTOR = 0.4;
+const VOLLEY = [0, -2, 2, -4, 4]; // Wurst Schieber: sideways offset of each shot
+// Rapid Fire: cells from one shot to the next. Just more than the standard blast
+// radius, so shots only set each other off once a Mega Blaster is in play.
+const RAPID_SPACING = 9;
 
 export const DEFAULT_CONFIG = Object.freeze({
   width: 224,
@@ -17,12 +29,14 @@ export const DEFAULT_CONFIG = Object.freeze({
   missileSpeed: 4,      // cells per tick
   blastRadius: 7,       // cells
   cooldown: 45,         // ticks between shots
+  boxEvery: 180,        // ticks between new boxes; 0 = no boxes
   blastCarves: true,    // explosions remove the tail cells they reach
 });
 
 const LIMITS = {
   width: [40, 400], height: [40, 400], tickRate: [5, 120],
   missileSpeed: [2, 12], blastRadius: [1, 30], cooldown: [1, 600],
+  boxEvery: [0, 3600],
 };
 
 /** Fill in defaults and force every value into a safe range. */
@@ -38,11 +52,11 @@ export function normalizeConfig(raw = {}) {
   return config;
 }
 
-export function createState(rawConfig) {
+export function createState(rawConfig, seed = 0) {
   const config = normalizeConfig(rawConfig);
   const { width: w, height: h } = config;
   const spawn = (x, y, dir) => ({
-    x, y, dir, turns: [], cooldown: 0, alive: true, cause: null, killer: -1,
+    x, y, dir, turns: [], blastRadius: config.blastRadius, cooldown: 0, firing: false, schieber: false, rapid: false, alive: true, cause: null, killer: -1,
   });
   const state = {
     config,
@@ -54,6 +68,10 @@ export function createState(rawConfig) {
     ],
     missiles: [],
     nextMissileId: 1,
+    boxes: [],       // [{ id, kind, x, y }], x/y = top left cell
+    nextBoxId: 1,
+    boxTimer: Math.ceil(config.boxEvery / 2),
+    rng: seed >>> 0,
     over: false,
     winner: -1,  // player index, or -1 for a draw / unfinished game
     events: [],  // what happened during the latest tick, for graphics and sound
@@ -68,6 +86,7 @@ export function cloneState(s) {
     grid: s.grid.slice(),
     players: s.players.map((p) => ({ ...p, turns: p.turns.slice() })),
     missiles: s.missiles.map((m) => ({ ...m })),
+    boxes: s.boxes.slice(),
     events: [],
   };
 }
@@ -81,8 +100,50 @@ export function wrappedDist2(config, ax, ay, bx, by) {
 }
 
 /** Is this cell inside the blast? Like missiles, blasts stop at the edges. */
-export function inBlast(config, blast, x, y) {
-  return (x - blast.x) ** 2 + (y - blast.y) ** 2 <= config.blastRadius ** 2;
+export function inBlast(blast, x, y) {
+  return (x - blast.x) ** 2 + (y - blast.y) ** 2 <= blast.radius ** 2;
+}
+
+/** Ticks between shots while holding the key with Rapid Fire. */
+export function rapidInterval(config) {
+  return Math.ceil(RAPID_SPACING / (config.missileSpeed - 1)); // the shooter moves too
+}
+
+/** Seeded random integer in [0, n). */
+function roll(state, n) {
+  state.rng = (state.rng + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(state.rng ^ (state.rng >>> 15), 1 | state.rng);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) % n;
+}
+
+function spawnBox(state) {
+  const { config, grid, players, boxes } = state;
+  if (boxes.length >= MAX_BOXES) return;
+  const kind = BOX_KINDS[roll(state, BOX_KINDS.length)];
+  const half = (BOX_SIZE - 1) / 2;
+  search: for (let attempt = 0; attempt < 20; attempt++) {
+    const x = 1 + roll(state, config.width - BOX_SIZE - 1);
+    const y = 1 + roll(state, config.height - BOX_SIZE - 1);
+    if (players.some((p) => wrappedDist2(config, x + half, y + half, p.x, p.y) < BOX_HEAD_DISTANCE ** 2)) continue;
+    if (boxes.some((b) => Math.abs(b.x - x) <= BOX_SIZE && Math.abs(b.y - y) <= BOX_SIZE)) continue;
+    for (let cy = y - 1; cy <= y + BOX_SIZE; cy++) {
+      for (let cx = x - 1; cx <= x + BOX_SIZE; cx++) if (grid[cy * config.width + cx]) continue search;
+    }
+    const box = { id: state.nextBoxId++, kind, x, y };
+    boxes.push(box);
+    state.events.push({ type: 'box', ...box });
+    return;
+  }
+}
+
+function openBox(state, i, box) {
+  const { config } = state, p = state.players[i];
+  if (box.kind === MEGA) p.blastRadius = Math.round(config.blastRadius * MEGA_FACTOR);
+  if (box.kind === PIXIE) p.blastRadius = Math.max(1, Math.round(config.blastRadius * PIXIE_FACTOR));
+  if (box.kind === SCHIEBER) p.schieber = true;
+  if (box.kind === RAPID) { p.rapid = true; p.cooldown = Math.min(p.cooldown, rapidInterval(config)); }
+  state.events.push({ type: 'pickup', player: i, kind: box.kind, x: box.x, y: box.y });
 }
 
 function queueTurn(player, dir) {
@@ -94,7 +155,7 @@ function queueTurn(player, dir) {
 
 /**
  * Advance one tick, in place. `actions` is a list of [playerIndex, action],
- * where action is UP/RIGHT/DOWN/LEFT or FIRE.
+ * where action is UP/RIGHT/DOWN/LEFT, FIRE (key down) or RELEASE (key up).
  */
 export function step(state, actions = []) {
   if (state.over) return state;
@@ -112,7 +173,8 @@ export function step(state, actions = []) {
   const wantsFire = players.map(() => false);
   for (const [i, action] of actions) {
     if (!players[i]?.alive) continue;
-    if (action === FIRE) wantsFire[i] = true;
+    if (action === FIRE) wantsFire[i] = players[i].firing = true;
+    else if (action === RELEASE) players[i].firing = false;
     else queueTurn(players[i], action);
   }
 
@@ -139,25 +201,57 @@ export function step(state, actions = []) {
     grid[p.y * w + p.x] = i + 1;
   });
 
-  // 3. New missiles
-  const explosions = [];
+  // 3. Boxes. If both heads arrive on the same tick, both get it.
+  state.boxes = state.boxes.filter((box) => {
+    let taken = false;
+    players.forEach((p, i) => {
+      if (!p.alive || p.x < box.x || p.y < box.y || p.x >= box.x + BOX_SIZE || p.y >= box.y + BOX_SIZE) return;
+      openBox(state, i, box);
+      taken = true;
+    });
+    return !taken;
+  });
+
+  // Explosions are resolved the moment they happen. A blast sets off every
+  // missile it reaches, whose blasts can reach further, possibly right back to
+  // the shooter. Blasts kill heads and clear tails.
+  const exploding = [];
   const explode = (m) => {
     if (m.done) return;
     m.done = true;
-    explosions.push({ type: 'explosion', x: m.x, y: m.y, owner: m.owner, id: m.id });
+    exploding.push({ type: 'explosion', x: m.x, y: m.y, radius: players[m.owner].blastRadius, owner: m.owner, id: m.id });
   };
-  // Something may have driven into a missile already in flight.
+  const resolveBlasts = () => {
+    for (const e of exploding) { // grows while we loop
+      events.push(e);
+      for (const m of state.missiles) if (!m.done && inBlast(e, m.x, m.y)) explode(m);
+      players.forEach((p, i) => { if (p.alive && inBlast(e, p.x, p.y)) kill(i, 'blast', e.owner); });
+      if (!config.blastCarves) continue;
+      for (let y = Math.max(0, e.y - e.radius); y <= Math.min(h - 1, e.y + e.radius); y++) {
+        for (let x = Math.max(0, e.x - e.radius); x <= Math.min(w - 1, e.x + e.radius); x++) {
+          if (inBlast(e, x, y)) grid[y * w + x] = 0;
+        }
+      }
+    }
+    exploding.length = 0;
+  };
+
+  // 4. New missiles, once anything driven into a missile in flight has blown up
   for (const m of state.missiles) if (grid[m.y * w + m.x]) explode(m);
+  resolveBlasts();
   players.forEach((p, i) => {
-    if (!p.alive || !wantsFire[i] || p.cooldown > 0) return;
-    p.cooldown = config.cooldown;
-    state.missiles.push({
-      id: state.nextMissileId++, owner: i, x: p.x, y: p.y, dir: p.dir, done: false,
-    });
+    if (!p.alive || p.cooldown > 0 || !(wantsFire[i] || (p.rapid && p.firing))) return;
+    p.cooldown = p.rapid ? rapidInterval(config) : config.cooldown;
+    for (const side of p.schieber ? VOLLEY : [0]) {
+      const x = p.x + DY[p.dir] * side, y = p.y + DX[p.dir] * side;
+      // Outer shots need a free cell to start from
+      if (side && (x < 0 || y < 0 || x >= w || y >= h || grid[y * w + x])) continue;
+      state.missiles.push({ id: state.nextMissileId++, owner: i, x, y, dir: p.dir, done: false });
+    }
     events.push({ type: 'fire', player: i, x: p.x, y: p.y });
   });
 
-  // 4. Missiles advance one cell at a time so they can't skip over anything.
+  // 5. Missiles advance one cell at a time so they can't skip over anything.
   //    Only snakes wrap around: a missile explodes at the edge.
   for (let s = 0; s < config.missileSpeed; s++) {
     for (const m of state.missiles) {
@@ -176,28 +270,14 @@ export function step(state, actions = []) {
         if (met || swapped) { explode(m); explode(n); }
       }
     }
-    for (const m of flying) {
-      if (grid[m.y * w + m.x]) explode(m);
-    }
+    for (const m of flying) if (grid[m.y * w + m.x]) explode(m);
+    resolveBlasts();
   }
   state.missiles = state.missiles.filter((m) => !m.done);
 
-  // 5. Blasts kill heads, then clear tails
-  for (const e of explosions) {
-    events.push(e);
-    players.forEach((p, i) => {
-      if (p.alive && inBlast(config, e, p.x, p.y)) kill(i, 'blast', e.owner);
-    });
-  }
-  if (config.blastCarves) {
-    for (const e of explosions) {
-      const r = config.blastRadius;
-      for (let y = Math.max(0, e.y - r); y <= Math.min(h - 1, e.y + r); y++) {
-        for (let x = Math.max(0, e.x - r); x <= Math.min(w - 1, e.x + r); x++) {
-          if (inBlast(config, e, x, y)) grid[y * w + x] = 0;
-        }
-      }
-    }
+  if (config.boxEvery && --state.boxTimer <= 0) {
+    state.boxTimer = config.boxEvery;
+    spawnBox(state);
   }
 
   // 6. Last one standing
@@ -215,8 +295,9 @@ export function hashState(s) {
   let hash = 0x811c9dc5;
   const mix = (n) => { hash = Math.imul(hash ^ (n & 0xffff), 0x01000193) >>> 0; };
   for (const cell of s.grid) mix(cell);
-  for (const p of s.players) [p.x, p.y, p.dir, p.cooldown, p.alive ? 1 : 0].forEach(mix);
+  for (const p of s.players) [p.x, p.y, p.dir, p.blastRadius, p.cooldown, +p.alive, +p.firing, +p.schieber, +p.rapid].forEach(mix);
   for (const m of s.missiles) [m.x, m.y, m.dir, m.owner].forEach(mix);
-  mix(s.tick);
+  for (const b of s.boxes) [b.x, b.y, BOX_KINDS.indexOf(b.kind)].forEach(mix);
+  [s.rng, s.rng >>> 16, s.tick].forEach(mix);
   return hash.toString(16).padStart(8, '0');
 }

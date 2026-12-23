@@ -9,3 +9,4 @@ export function readKey(code, twoPlayers) {
   if (code in ARROWS) return [twoPlayers ? 1 : 0, ARROWS[code]];
   return null;
 }
+

@@ -10,9 +10,9 @@
 </head>
 <body>
   <header id="hud" hidden>
-    <div class="side p0"><b id="name0"></b><span class="wins" id="wins0"></span><i class="charge"><i id="charge0"></i></i></div>
+    <div class="side p0"><b id="name0"></b><span class="wins" id="wins0"></span><i class="charge"><i id="charge0"></i></i><span class="powers" id="powers0"></span></div>
     <div id="clock"></div>
-    <div class="side p1"><i class="charge"><i id="charge1"></i></i><span class="wins" id="wins1"></span><b id="name1"></b></div>
+    <div class="side p1"><span class="powers" id="powers1"></span><i class="charge"><i id="charge1"></i></i><span class="wins" id="wins1"></span><b id="name1"></b></div>
   </header>
 
   <main id="stage">
@@ -37,6 +37,16 @@
         <dt>Together</dt><dd><span class="c0">WASD + Space</span> against <span class="c1">Arrows + Enter</span></dd>
         <dt>Pause</dt><dd>Esc</dd>
       </dl>
+      <details>
+        <summary>What the red boxes do</summary>
+        <dl class="keys boxes">
+          <dt>Mega Blaster</dt><dd>Your blasts get much bigger</dd>
+          <dt>Pixie Blaster</dt><dd>Your blasts get much smaller</dd>
+          <dt>Wurst Schieber</dt><dd>You fire five shots side by side</dd>
+          <dt>Rapid Fire</dt><dd>Hold the key to keep shooting</dd>
+        </dl>
+        <p class="note">A blast sets off any missile it touches. Mega Blaster with Rapid Fire can chain right back to your own head.</p>
+      </details>
       <details id="tuning">
         <summary>Tune the rules</summary>
         <div id="knobs"></div>

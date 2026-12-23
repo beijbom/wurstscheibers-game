@@ -1,7 +1,9 @@
 // Computer opponent. It sees only the game state and answers with the same
 // actions a human can send. To judge moves it plays the real rules forward,
 // so it automatically follows any gameplay change made in sim.js.
-import { DX, DY, FIRE, cloneState, step, wrappedDist2 } from './sim.js';
+import { DX, DY, FIRE, RELEASE, BOX_SIZE, cloneState, step, wrappedDist2 } from './sim.js';
+
+const TAP = [FIRE, RELEASE]; // one shot at a time, even with Rapid Fire
 
 export const BOT_LEVELS = {
   easy: { thinkEvery: 5, aim: 0.12, dodges: false, noise: 1.5 },
@@ -28,19 +30,20 @@ export function createBot(level = 'normal', random = Math.random) {
         if (dir === p.dir) score += 0.4;                     // don't twitch
         if (!land.contact) score += 0.3 * land.walls;        // sealed in: pack tightly
         score += random() * skill.noise;
+        if (boxDistance(state, p.x + DX[dir], p.y + DY[dir]) < boxDistance(state, p.x, p.y)) score += 0.8;
         if (enemyCanReach(state, me, dir)) score -= 40;      // a head-on is only a draw
         if (skill.dodges && state.missiles.length) {
           if (lookAhead(state, me, actions, 14).meBlasted) score -= 1000;
         }
-        if (canShoot && lookAhead(state, me, [...actions, FIRE], 40).goodShot) {
+        if (canShoot && lookAhead(state, me, [...actions, ...TAP], 40).goodShot) {
           score += 20;
-          actions.push(FIRE);
+          actions.push(...TAP);
         }
         // Boxed in: blast a way out
         else if (canShoot && state.config.blastCarves && land.mine < state.grid.length * 0.06
-          && !lookAhead(state, me, [...actions, FIRE], 40).meBlasted) {
+          && !lookAhead(state, me, [...actions, ...TAP], 40).meBlasted) {
           score += 5;
-          actions.push(FIRE);
+          actions.push(...TAP);
         }
         if (!best || score > best.score) best = { score, actions };
       }
@@ -51,6 +54,15 @@ export function createBot(level = 'normal', random = Math.random) {
 
 function isBlocked({ grid, config: { width: w, height: h } }, p, dir) {
   return grid[((p.y + DY[dir] + h) % h) * w + ((p.x + DX[dir] + w) % w)] !== 0;
+}
+
+/** Steps to the nearest box, or Infinity. */
+function boxDistance({ boxes, config: { width: w, height: h } }, x, y) {
+  const gap = (from, start, size) => { // steps to [start, start + BOX_SIZE) on a ring
+    const offset = (((from - start) % size) + size) % size;
+    return offset < BOX_SIZE ? 0 : Math.min(offset - BOX_SIZE + 1, size - offset);
+  };
+  return Math.min(...boxes.map((b) => gap(x, b.x, w) + gap(y, b.y, h)));
 }
 
 /** Could an enemy head enter the cell I'd move to on this very tick? */

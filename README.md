@@ -7,6 +7,19 @@ come back on the opposite side.
 Missiles explode on whatever they hit, including the edges of the arena, which
 they can't pass through. A head inside the blast dies, your own included. Any
 tail inside the blast is destroyed, so you can shoot your way out of a corner.
+A blast also sets off every missile it touches.
+
+Drive into a red box to change your own weapons for the rest of the round:
+
+| Box | Effect |
+|---|---|
+| Mega Blaster | Your blast radius doubles |
+| Pixie Blaster | Your blast radius shrinks to 40% |
+| Wurst Schieber | You fire five shots side by side |
+| Rapid Fire | Hold the key to keep shooting |
+
+Rapid Fire shots are spaced just beyond the normal blast radius. With your own
+Mega Blaster they set each other off, all the way back to your own head.
 
 ## Run it
 
@@ -36,7 +49,7 @@ Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).
     server/            serves the game, stores replays as JSON files
     client/            drawing, keyboard, sound, screens
 
-**Replays** store the rules in force plus each input and its tick, not video, so
+**Replays** store the rules in force, the random seed and each input and its tick, not video, so
 a game is a few KB. The server replays every upload and works out the winner
 itself. Each game gets a link, `/r/<id>`. Games you quit are saved as unfinished,
 and games finished while the server is down upload later.

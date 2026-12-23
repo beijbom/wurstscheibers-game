@@ -4,7 +4,7 @@ import { createState, step, normalizeConfig, UP, RIGHT, DOWN, LEFT, FIRE } from 
 
 /** A small board with both snakes placed by hand. */
 function board(a, b, config = {}) {
-  const s = createState({ width: 60, height: 40, cooldown: 10, blastRadius: 3, ...config });
+  const s = createState({ width: 60, height: 40, cooldown: 10, blastRadius: 3, boxEvery: 0, ...config });
   s.grid.fill(0);
   [a, b].forEach((place, i) => {
     Object.assign(s.players[i], place);

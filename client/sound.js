@@ -21,7 +21,8 @@ export const beep = (high) => blip('square', high ? 880 : 440, high ? 880 : 440,
 export function playEvents(events) {
   for (const e of events) {
     if (e.type === 'fire') blip('square', 900, 200, 0.12, 0.04);
-    if (e.type === 'explosion') blip('sawtooth', 160, 35, 0.3, 0.1);
+    if (e.type === 'explosion') blip('sawtooth', 1120 / e.radius, 35, 0.15 + e.radius / 50, 0.1);
+    if (e.type === 'pickup') blip('triangle', 330, 1320, 0.25, 0.12);
     if (e.type === 'death') blip('square', 400, 40, 0.7, 0.08);
   }
 }

@@ -4,8 +4,9 @@
 import { SIM_VERSION, createState, step, hashState } from './sim.js';
 
 export class GameSession {
-  constructor({ config, players }) {
-    this.state = createState(config);
+  constructor({ config, players, seed = Math.floor(Math.random() * 2 ** 32) }) {
+    this.seed = seed; // decides which boxes appear, where and in what order
+    this.state = createState(config, seed);
     this.players = players; // [{ name, kind: 'human' | 'bot' }]
     this.inputs = [];       // [tick, playerIndex, action]
     this.pending = [];
@@ -27,6 +28,7 @@ export class GameSession {
     return {
       simVersion: SIM_VERSION,
       config: { ...this.state.config },
+      seed: this.seed,
       players: this.players,
       inputs: this.inputs,
       ticks: this.state.tick,

@@ -1,9 +1,19 @@
 // Draws a game. Call reset() with a fresh state, observe() after every tick,
 // and draw(alpha) every frame, alpha being progress (0..1) into the next tick.
-import { DX, DY, inBlast } from '/shared/sim.js';
+import { DX, DY, BOX_SIZE, MEGA, PIXIE, SCHIEBER, RAPID, inBlast } from '/shared/sim.js';
 
 export const COLORS = ['#f2b61f', '#ff5a47'];
 const HEAD = '#ffffff';
+const BOX = '#c4102e';
+export const BOX_NAMES = {
+  [MEGA]: 'Mega Blaster', [PIXIE]: 'Pixie Blaster', [SCHIEBER]: 'Wurst Schieber', [RAPID]: 'Rapid Fire',
+};
+const GLYPHS = { // 5×5 pixels
+  [MEGA]: ['.###.', '#####', '#####', '#####', '.###.'],
+  [PIXIE]: ['.....', '.....', '..#..', '.....', '.....'],
+  [SCHIEBER]: ['#.#.#', '#.#.#', '.....', '.#.#.', '.#.#.'],
+  [RAPID]: ['..#..', '.....', '..#..', '.....', '..#..'],
+};
 const THICKNESS = 0.72; // of a cell; the gap keeps parallel tails readable
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -79,7 +89,7 @@ export class Renderer {
     const blasts = state.events.filter((e) => e.type === 'explosion');
     if (config.blastCarves && blasts.length) {
       for (const path of this.paths) for (const cell of path) {
-        if (blasts.some((b) => inBlast(config, b, cell.x, cell.y))) cell.gone = true;
+        if (blasts.some((b) => inBlast(b, cell.x, cell.y))) cell.gone = true;
       }
       if (!quiet) this.redrawTails();
     }
@@ -88,7 +98,9 @@ export class Renderer {
     for (const e of state.events) {
       if (e.type === 'explosion') {
         this.effects.push({ ...e, at: now, life: 380 });
-        this.shake = Math.max(this.shake, 0.5);
+        this.shake = Math.max(this.shake, e.radius / 14);
+      } else if (e.type === 'pickup') {
+        this.effects.push({ ...e, at: now, life: 1800 });
       } else if (e.type === 'death') {
         const bits = Array.from({ length: 40 }, () => {
           const angle = Math.random() * Math.PI * 2, speed = 4 + Math.random() * 22;
@@ -103,7 +115,7 @@ export class Renderer {
   draw(alpha) {
     if (!this.state) return;
     const { ctx, cell: c, state } = this;
-    const { blastRadius: r, missileSpeed } = state.config;
+    const { missileSpeed } = state.config;
     const now = performance.now();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a0d10';
@@ -113,6 +125,15 @@ export class Renderer {
       this.shake *= 0.88;
     }
     ctx.drawImage(this.tails, 0, 0);
+
+    for (const box of state.boxes) {
+      ctx.fillStyle = BOX;
+      ctx.fillRect(box.x * c, box.y * c, BOX_SIZE * c, BOX_SIZE * c);
+      ctx.fillStyle = HEAD;
+      GLYPHS[box.kind].forEach((row, gy) => [...row].forEach((pixel, gx) => {
+        if (pixel === '#') ctx.fillRect((box.x + 1 + gx) * c, (box.y + 1 + gy) * c, c, c);
+      }));
+    }
 
     state.players.forEach((p, i) => {
       const path = this.paths[i], to = path[path.length - 1], from = path[path.length - 2] ?? to;
@@ -142,7 +163,7 @@ export class Renderer {
       ctx.globalAlpha = 1 - t;
       if (e.type === 'explosion') {
         // Drawn at its true deadly radius
-        const radius = (r + 0.5) * c * Math.min(1, 0.4 + t * 3);
+        const radius = (e.radius + 0.5) * c * Math.min(1, 0.4 + t * 3);
         ctx.beginPath();
         ctx.arc((e.x + 0.5) * c, (e.y + 0.5) * c, radius, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - t)})`;
@@ -150,6 +171,14 @@ export class Renderer {
         ctx.lineWidth = c * 0.6;
         ctx.strokeStyle = COLORS[e.owner];
         ctx.stroke();
+      } else if (e.type === 'pickup') {
+        ctx.globalAlpha = Math.min(1, 3 - 3 * t); // stay readable, then fade
+        const size = Math.max(5 * c, 14 * (window.devicePixelRatio || 1));
+        ctx.font = `700 ${size}px ui-monospace, Menlo, Consolas, monospace`;
+        ctx.fillStyle = COLORS[e.player];
+        const label = `${BOX_NAMES[e.kind]}!`, half = ctx.measureText(label).width / 2;
+        const x = Math.min(this.canvas.width - half * 2 - c, Math.max(c, (e.x + BOX_SIZE / 2) * c - half));
+        ctx.fillText(label, x, Math.max(size, (e.y - 1 - 5 * t) * c));
       } else {
         ctx.fillStyle = COLORS[e.player];
         const ease = 1 - (1 - t) ** 2;

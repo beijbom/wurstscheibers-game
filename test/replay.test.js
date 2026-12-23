@@ -22,7 +22,7 @@ function botGame(seed, a = 'normal', b = 'normal', config = { width: 80, height:
   const random = seeded(seed);
   const bots = [createBot(a, random), createBot(b, random)];
   const session = new GameSession({
-    config, players: [{ name: 'A', kind: 'bot' }, { name: 'B', kind: 'bot' }],
+    seed, config, players: [{ name: 'A', kind: 'bot' }, { name: 'B', kind: 'bot' }],
   });
   while (!session.state.over) {
     bots.forEach((bot, i) => bot.think(session.state, i).forEach((action) => session.submit(i, action)));

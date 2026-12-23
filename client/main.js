@@ -1,8 +1,8 @@
-import { DEFAULT_CONFIG, SIM_VERSION, normalizeConfig } from '/shared/sim.js';
+import { DEFAULT_CONFIG, FIRE, RELEASE, SIM_VERSION, normalizeConfig } from '/shared/sim.js';
 import { GameSession } from '/shared/session.js';
 import { ReplayPlayer } from '/shared/replay.js';
 import { createBot } from '/shared/bot.js';
-import { Renderer } from './renderer.js';
+import { BOX_NAMES, Renderer } from './renderer.js';
 import { readKey } from './input.js';
 import { beep, playEvents } from './sound.js';
 import { loadReplay, recentReplays, saveForLater, saveReplay, sendPending } from './api.js';
@@ -43,6 +43,11 @@ function updateHud(state, players, showWins = true) {
     $(`name${i}`).textContent = players[i].name;
     $(`wins${i}`).textContent = showWins ? wins[i] : '';
     $(`charge${i}`).style.transform = `scaleX(${1 - p.cooldown / state.config.cooldown})`;
+  });
+  state.players.forEach((p, i) => {
+    const normal = state.config.blastRadius;
+    $(`powers${i}`).textContent = [p.blastRadius > normal && BOX_NAMES.mega, p.blastRadius < normal && BOX_NAMES.pixie,
+      p.schieber && BOX_NAMES.schieber, p.rapid && BOX_NAMES.rapid].filter(Boolean).join(' + ');
   });
   $('clock').textContent = time(state.tick, state.config.tickRate);
 }
@@ -141,6 +146,7 @@ const KNOBS = [
   ['missileSpeed', 'Missile speed', 2, 12, 1, (n) => `${n}× snake`],
   ['blastRadius', 'Blast radius', 1, 25, 1, (n) => `${n} cells`],
   ['cooldown', 'Reload time', 5, 200, 5, seconds],
+  ['boxEvery', 'New box every', 0, 720, 18, (n, c) => (n ? seconds(n, c) : 'never')],
   ['width', 'Arena size', 96, 384, 32, (n, c) => `${c.width}×${c.height}`],
 ];
 let config = { ...DEFAULT_CONFIG };
@@ -229,8 +235,7 @@ function startGame(mode) {
       }
       if (event.code === 'Escape') {
         event.preventDefault();
-        paused = !paused;
-        showPanel(paused ? 'paused' : null);
+        if (paused) this.resume(); else this.pause();
         return;
       }
       const input = paused ? null : readKey(event.code, twoPlayers);
@@ -238,8 +243,18 @@ function startGame(mode) {
       event.preventDefault();
       if (!event.repeat && countdown <= 0) session.submit(...input);
     },
+    keyup(event) {
+      const input = readKey(event.code, twoPlayers);
+      if (input?.[1] === FIRE) session.submit(input[0], RELEASE);
+    },
     resume() { paused = false; showPanel(null); },
-    pause() { if (!session.state.over && !paused) { paused = true; showPanel('paused'); } },
+    pause() {
+      if (session.state.over || paused) return;
+      paused = true;
+      // Key-ups can get lost while the window is in the background
+      session.state.players.forEach((p, i) => { if (p.firing) session.submit(i, RELEASE); });
+      showPanel('paused');
+    },
     // Quit games are recorded too, marked unfinished
     leave(closing) {
       if (recorded || session.state.tick === 0) return;
@@ -354,6 +369,7 @@ $('again').onclick = () => startGame(lastMode);
 $('resume').onclick = () => view.resume();
 for (const button of document.querySelectorAll('.to-menu')) button.onclick = showMenu;
 window.addEventListener('keydown', (event) => view?.key?.(event));
+window.addEventListener('keyup', (event) => view?.keyup?.(event));
 window.addEventListener('blur', () => view?.pause?.());
 window.addEventListener('popstate', route);
 window.addEventListener('pagehide', () => { view?.leave?.(true); });
