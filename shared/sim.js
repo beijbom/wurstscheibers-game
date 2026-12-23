@@ -3,7 +3,7 @@
 // this, and online play will too. No clocks, no randomness, no DOM.
 
 // Bump whenever a change here would make an old replay play out differently.
-export const SIM_VERSION = 1;
+export const SIM_VERSION = 2;
 
 export const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3, FIRE = 4;
 export const DX = [0, 1, 0, -1];
@@ -17,7 +17,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   missileSpeed: 4,      // cells per tick
   blastRadius: 7,       // cells
   cooldown: 45,         // ticks between shots
-  blastCarves: false,   // true: explosions also punch holes in tails
+  blastCarves: true,    // explosions remove the tail cells they reach
 });
 
 const LIMITS = {
@@ -34,7 +34,7 @@ export function normalizeConfig(raw = {}) {
       config[key] = Math.min(max, Math.max(min, Math.round(value)));
     }
   }
-  config.blastCarves = raw?.blastCarves === true;
+  if (typeof raw?.blastCarves === 'boolean') config.blastCarves = raw.blastCarves;
   return config;
 }
 
@@ -78,6 +78,11 @@ export function wrappedDist2(config, ax, ay, bx, by) {
   dx = Math.min(dx, config.width - dx);
   dy = Math.min(dy, config.height - dy);
   return dx * dx + dy * dy;
+}
+
+/** Is this cell inside the blast? Like missiles, blasts stop at the edges. */
+export function inBlast(config, blast, x, y) {
+  return (x - blast.x) ** 2 + (y - blast.y) ** 2 <= config.blastRadius ** 2;
 }
 
 function queueTurn(player, dir) {
@@ -147,20 +152,22 @@ export function step(state, actions = []) {
     if (!p.alive || !wantsFire[i] || p.cooldown > 0) return;
     p.cooldown = config.cooldown;
     state.missiles.push({
-      id: state.nextMissileId++, owner: i, x: p.x, y: p.y, dir: p.dir,
-      range: Math.max(w, h), done: false,
+      id: state.nextMissileId++, owner: i, x: p.x, y: p.y, dir: p.dir, done: false,
     });
     events.push({ type: 'fire', player: i, x: p.x, y: p.y });
   });
 
-  // 4. Missiles advance one cell at a time so they can't skip over anything
+  // 4. Missiles advance one cell at a time so they can't skip over anything.
+  //    Only snakes wrap around: a missile explodes at the edge.
   for (let s = 0; s < config.missileSpeed; s++) {
-    const flying = state.missiles.filter((m) => !m.done);
-    for (const m of flying) {
+    for (const m of state.missiles) {
+      if (m.done) continue;
+      const x = m.x + DX[m.dir], y = m.y + DY[m.dir];
+      if (x < 0 || y < 0 || x >= w || y >= h) { explode(m); continue; }
       m.px = m.x; m.py = m.y;
-      m.x = (m.x + DX[m.dir] + w) % w;
-      m.y = (m.y + DY[m.dir] + h) % h;
+      m.x = x; m.y = y;
     }
+    const flying = state.missiles.filter((m) => !m.done);
     for (let a = 0; a < flying.length; a++) {
       for (let b = a + 1; b < flying.length; b++) {
         const m = flying[a], n = flying[b];
@@ -170,24 +177,25 @@ export function step(state, actions = []) {
       }
     }
     for (const m of flying) {
-      if (grid[m.y * w + m.x] || --m.range <= 0) explode(m);
+      if (grid[m.y * w + m.x]) explode(m);
     }
   }
   state.missiles = state.missiles.filter((m) => !m.done);
 
-  // 5. Blasts kill heads; tails are only obstacles (unless blastCarves is on)
-  const r = config.blastRadius;
+  // 5. Blasts kill heads, then clear tails
   for (const e of explosions) {
     events.push(e);
     players.forEach((p, i) => {
-      if (p.alive && wrappedDist2(config, e.x, e.y, p.x, p.y) <= r * r) kill(i, 'blast', e.owner);
+      if (p.alive && inBlast(config, e, p.x, p.y)) kill(i, 'blast', e.owner);
     });
   }
   if (config.blastCarves) {
     for (const e of explosions) {
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        if (dx * dx + dy * dy > r * r) continue;
-        grid[((e.y + dy + h) % h) * w + ((e.x + dx + w) % w)] = 0;
+      const r = config.blastRadius;
+      for (let y = Math.max(0, e.y - r); y <= Math.min(h - 1, e.y + r); y++) {
+        for (let x = Math.max(0, e.x - r); x <= Math.min(w - 1, e.x + r); x++) {
+          if (inBlast(config, e, x, y)) grid[y * w + x] = 0;
+        }
       }
     }
   }

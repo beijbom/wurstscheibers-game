@@ -1,10 +1,12 @@
 # Wurstscheibers
 
 A two-player browser game. Each snake's tail grows forever and never disappears,
-so the arena fills up until somebody hits something. The edges wrap around.
+so the arena fills up until somebody hits something. Snakes that leave one side
+come back on the opposite side.
 
-Missiles explode on whatever they hit. A head inside the blast dies, your own
-included. Tails are unharmed: they are just obstacles.
+Missiles explode on whatever they hit, including the edges of the arena, which
+they can't pass through. A head inside the blast dies, your own included. Any
+tail inside the blast is destroyed, so you can shoot your way out of a corner.
 
 ## Run it
 

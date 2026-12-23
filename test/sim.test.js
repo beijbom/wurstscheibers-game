@@ -62,8 +62,8 @@ test('a blast near the head kills even when the missile hits a tail', () => {
   assert.equal(s.players[1].killer, 0);
 });
 
-test('a blast on a tail far from any head does nothing', () => {
-  const s = board({ x: 5, y: 20, dir: RIGHT }, { x: 30, y: 35, dir: RIGHT });
+test('with blastCarves off, a blast far from any head does nothing', () => {
+  const s = board({ x: 5, y: 20, dir: RIGHT }, { x: 30, y: 35, dir: RIGHT }, { blastCarves: false });
   s.grid[20 * 60 + 30] = 2;
   step(s, [[0, FIRE]]);
   run(s, 8);
@@ -72,12 +72,33 @@ test('a blast on a tail far from any head does nothing', () => {
   assert.equal(s.grid[20 * 60 + 30], 2);
 });
 
-test('blastCarves punches holes in tails', () => {
-  const s = board({ x: 5, y: 20, dir: RIGHT }, { x: 30, y: 35, dir: RIGHT }, { blastCarves: true });
-  s.grid[20 * 60 + 30] = 2;
+test('blasts destroy exactly the tail inside the radius', () => {
+  const s = board({ x: 5, y: 20, dir: RIGHT }, { x: 30, y: 35, dir: RIGHT }, {});
+  for (let y = 10; y <= 30; y++) s.grid[y * 60 + 30] = 2;
   step(s, [[0, FIRE]]);
   run(s, 8);
-  assert.equal(s.grid[20 * 60 + 30], 0);
+  const left = [];
+  for (let y = 10; y <= 30; y++) if (s.grid[y * 60 + 30]) left.push(y);
+  assert.deepEqual(left, [10, 11, 12, 13, 14, 15, 16, 24, 25, 26, 27, 28, 29, 30]);
+});
+
+test('missiles explode at every edge, and the blast does not reach across', () => {
+  for (const [dir, x, y, edgeX, edgeY] of [
+    [UP, 20, 10, 20, 0], [DOWN, 20, 30, 20, 39], [LEFT, 10, 20, 0, 20], [RIGHT, 50, 20, 59, 20],
+  ]) {
+    const s = board({ x, y, dir }, { x: 40, y: 5, dir: RIGHT });
+    const opposite = ((edgeY + [-1, 0, 1, 0][dir] + 40) % 40) * 60 + ((edgeX + [0, 1, 0, -1][dir] + 60) % 60);
+    s.grid[opposite] = 2;
+    step(s, [[0, FIRE]]);
+    let blast;
+    for (let i = 0; i < 6 && !blast; i++) {
+      blast = s.events.find((e) => e.type === 'explosion');
+      if (!blast) step(s);
+    }
+    assert.deepEqual([blast.x, blast.y], [edgeX, edgeY]);
+    assert.equal(s.grid[opposite], 2);
+    assert.equal(s.players[0].alive, true);
+  }
 });
 
 test('you can blow yourself up', () => {

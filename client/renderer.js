@@ -1,6 +1,6 @@
 // Draws a game. Call reset() with a fresh state, observe() after every tick,
 // and draw(alpha) every frame, alpha being progress (0..1) into the next tick.
-import { DX, DY, wrappedDist2 } from '/shared/sim.js';
+import { DX, DY, inBlast } from '/shared/sim.js';
 
 export const COLORS = ['#f2b61f', '#ff5a47'];
 const HEAD = '#ffffff';
@@ -79,7 +79,7 @@ export class Renderer {
     const blasts = state.events.filter((e) => e.type === 'explosion');
     if (config.blastCarves && blasts.length) {
       for (const path of this.paths) for (const cell of path) {
-        if (blasts.some((b) => wrappedDist2(config, b.x, b.y, cell.x, cell.y) <= config.blastRadius ** 2)) cell.gone = true;
+        if (blasts.some((b) => inBlast(config, b, cell.x, cell.y))) cell.gone = true;
       }
       if (!quiet) this.redrawTails();
     }
@@ -103,7 +103,7 @@ export class Renderer {
   draw(alpha) {
     if (!this.state) return;
     const { ctx, cell: c, state } = this;
-    const { width: w, height: h, blastRadius: r, missileSpeed } = state.config;
+    const { blastRadius: r, missileSpeed } = state.config;
     const now = performance.now();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0a0d10';
@@ -131,8 +131,7 @@ export class Renderer {
       for (let i = 0; i < 5; i++) { // short fading streak
         ctx.globalAlpha = 1 - i / 5;
         ctx.fillStyle = i ? COLORS[m.owner] : HEAD;
-        const mx = (x - DX[m.dir] * i + w) % w, my = (y - DY[m.dir] * i + h) % h;
-        ctx.fillRect(mx * c, my * c, c, c);
+        ctx.fillRect((x - DX[m.dir] * i) * c, (y - DY[m.dir] * i) * c, c, c);
       }
       ctx.globalAlpha = 1;
     }
@@ -142,17 +141,15 @@ export class Renderer {
       const t = (now - e.at) / e.life;
       ctx.globalAlpha = 1 - t;
       if (e.type === 'explosion') {
-        // Drawn at its true deadly radius, and on both sides of a wrapped edge
+        // Drawn at its true deadly radius
         const radius = (r + 0.5) * c * Math.min(1, 0.4 + t * 3);
-        for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
-          ctx.beginPath();
-          ctx.arc((e.x + ox + 0.5) * c, (e.y + oy + 0.5) * c, radius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - t)})`;
-          ctx.fill();
-          ctx.lineWidth = c * 0.6;
-          ctx.strokeStyle = COLORS[e.owner];
-          ctx.stroke();
-        }
+        ctx.beginPath();
+        ctx.arc((e.x + 0.5) * c, (e.y + 0.5) * c, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - t)})`;
+        ctx.fill();
+        ctx.lineWidth = c * 0.6;
+        ctx.strokeStyle = COLORS[e.owner];
+        ctx.stroke();
       } else {
         ctx.fillStyle = COLORS[e.player];
         const ease = 1 - (1 - t) ** 2;

@@ -36,6 +36,12 @@ export function createBot(level = 'normal', random = Math.random) {
           score += 20;
           actions.push(FIRE);
         }
+        // Boxed in: blast a way out
+        else if (canShoot && state.config.blastCarves && land.mine < state.grid.length * 0.06
+          && !lookAhead(state, me, [...actions, FIRE], 40).meBlasted) {
+          score += 5;
+          actions.push(FIRE);
+        }
         if (!best || score > best.score) best = { score, actions };
       }
       return best ? best.actions : [];

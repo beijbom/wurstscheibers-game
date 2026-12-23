@@ -144,7 +144,7 @@ const KNOBS = [
   ['width', 'Arena size', 96, 384, 32, (n, c) => `${c.width}×${c.height}`],
 ];
 let config = { ...DEFAULT_CONFIG };
-try { config = normalizeConfig(JSON.parse(localStorage.getItem('wurst.rules')) ?? {}); } catch { /* defaults */ }
+try { config = normalizeConfig(JSON.parse(localStorage.getItem('wurst.rules.v2')) ?? {}); } catch { /* defaults */ }
 const rules = () => ({ ...config });
 
 function buildKnobs() {
@@ -152,7 +152,7 @@ function buildKnobs() {
   const change = (key, value) => {
     config[key] = value;
     if (key === 'width') config.height = Math.round((value * 9) / 16);
-    try { localStorage.setItem('wurst.rules', JSON.stringify(config)); } catch { /* not saved */ }
+    try { localStorage.setItem('wurst.rules.v2', JSON.stringify(config)); } catch { /* not saved */ }
     refresh.forEach((f) => f());
   };
   const rows = KNOBS.map(([key, name, min, max, stepBy, format]) => {
@@ -173,7 +173,7 @@ function buildKnobs() {
 }
 $('reset-rules').onclick = () => {
   config = { ...DEFAULT_CONFIG };
-  localStorage.removeItem('wurst.rules');
+  localStorage.removeItem('wurst.rules.v2');
   buildKnobs();
 };
 

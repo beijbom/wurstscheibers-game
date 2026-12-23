@@ -27,6 +27,7 @@ export class ReplayPlayer {
   }
 }
 
+const MAX_TICKS = 500_000; // hours; blasts clear tails, so games have no natural limit
 const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
 /**
@@ -38,8 +39,7 @@ export function verifyReplay(raw) {
   if (!raw || typeof raw !== 'object') fail('not an object');
   if (raw.simVersion !== SIM_VERSION) fail(`sim version ${raw.simVersion}, expected ${SIM_VERSION}`);
   const config = normalizeConfig(raw.config);
-  // Without carving a snake can never outlive the number of cells on the board.
-  if (!isInt(raw.ticks, 0, config.width * config.height)) fail('bad length');
+  if (!isInt(raw.ticks, 0, MAX_TICKS)) fail('bad length');
   if (!Array.isArray(raw.players) || raw.players.length !== 2) fail('needs two players');
   const players = raw.players.map((p) => ({
     name: String(p?.name ?? 'Player').slice(0, 24),

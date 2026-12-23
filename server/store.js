@@ -3,13 +3,14 @@
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { randomInt } from 'node:crypto';
 import path from 'node:path';
+import { SIM_VERSION } from '../shared/sim.js';
 
 const ALPHABET = '23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
 const ID = /^[2-9a-zA-Z]{10}$/;
 const newId = () => Array.from({ length: 10 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 
-const summarize = ({ id, createdAt, players, result, ticks, config }) =>
-  ({ id, createdAt, players, result, ticks, tickRate: config.tickRate });
+const summarize = ({ id, simVersion, createdAt, players, result, ticks, config }) =>
+  ({ id, simVersion, createdAt, players, result, ticks, tickRate: config.tickRate });
 
 export async function openStore(dir) {
   await mkdir(dir, { recursive: true });
@@ -42,6 +43,6 @@ export async function openStore(dir) {
         throw error;
       }
     },
-    recent: (limit = 20) => index.slice(-limit).reverse(),
+    recent: (limit = 20) => index.filter((g) => g.simVersion === SIM_VERSION).slice(-limit).reverse(),
   };
 }
