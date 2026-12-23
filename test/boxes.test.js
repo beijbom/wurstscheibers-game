@@ -53,9 +53,9 @@ test('Rapid Fire shoots while held and stops on release', () => {
   pickUp(s, 0, 'rapid');
   step(s, [[0, FIRE]]);
   for (let i = 0; i < 9; i++) step(s);
-  assert.equal(s.missiles.length, 4);
+  assert.equal(s.missiles.length, 5);
   const xs = s.missiles.map((m) => m.x);
-  assert.deepEqual(xs.slice(1).map((x, i) => xs[i] - x), [9, 9, 9]);
+  assert.deepEqual(xs.slice(1).map((x, i) => xs[i] - x), [6, 6, 6, 6]);
   step(s, [[0, RELEASE]]);
   const fired = s.nextMissileId;
   for (let i = 0; i < 6; i++) step(s);
@@ -72,20 +72,35 @@ test('holding the key shoots at the normal reload pace, until released', () => {
   assert.equal(s.nextMissileId, 4);
 });
 
+/** Drive straight with the key held; note the tick and place of every blast. */
 const holdFire = (...kinds) => {
   const s = arena();
   for (const kind of kinds) pickUp(s, 0, kind);
   step(s, [[0, FIRE]]);
-  for (let i = 0; i < 26 && !s.over; i++) step(s);
-  return s;
+  const blasts = [];
+  for (let i = 0; i < 45 && !s.over; i++) {
+    step(s);
+    for (const e of s.events) if (e.type === 'explosion') blasts.push([s.tick, e.x]);
+  }
+  return { s, blasts };
 };
-test('Rapid Fire alone is safe; with Mega Blaster it chains back to your head', () => {
-  assert.equal(holdFire('rapid').over, false);
-  const s = holdFire('rapid', 'mega');
-  assert.equal(s.winner, 1);
-  assert.equal(s.players[0].cause, 'blast');
-  assert.equal(s.players[0].killer, 0);
-  assert.ok(s.events.filter((e) => e.type === 'explosion').length > 4);
+
+test('Rapid Fire chains back to your head, with or without Mega Blaster', () => {
+  for (const kinds of [['rapid'], ['rapid', 'mega']]) {
+    const { s } = holdFire(...kinds);
+    assert.equal(s.winner, 1);
+    assert.equal(s.players[0].cause, 'blast');
+    assert.equal(s.players[0].killer, 0);
+  }
+  assert.equal(holdFire('rapid', 'pixie').s.over, false);
+});
+
+test('a chain goes off link by link, two ticks apart, towards the shooter', () => {
+  const { blasts } = holdFire('rapid');
+  const [[start, x]] = blasts;
+  assert.deepEqual(blasts.slice(0, 5), [0, 1, 2, 3, 4].map((n) => [start + 2 * n, blasts[n][1]]));
+  assert.ok(blasts.slice(0, 5).every(([, bx], n) => n === 0 || bx < blasts[n - 1][1]));
+  assert.ok(x > 90);
 });
 
 test('boxes appear on free ground, and the seed decides them', () => {

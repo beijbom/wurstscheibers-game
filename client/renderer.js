@@ -137,7 +137,7 @@ export class Renderer {
     });
 
     for (const m of state.missiles) {
-      const back = missileSpeed * (1 - alpha);
+      const back = m.fuse ? 0 : missileSpeed * (1 - alpha); // caught in a chain: stands still
       const x = m.x - DX[m.dir] * back, y = m.y - DY[m.dir] * back;
       for (let i = 0; i < 5; i++) { // short fading streak
         ctx.globalAlpha = 1 - i / 5;

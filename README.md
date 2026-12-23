@@ -18,8 +18,8 @@ Red boxes all look alike. Drive into one to change your own weapons for the rest
 | Wurst Schieber | You fire five shots at once, spread wide |
 | Rapid Fire | You shoot much faster |
 
-Rapid Fire shots are spaced just beyond the normal blast radius. With your own
-Mega Blaster they set each other off, all the way back to your own head.
+Rapid Fire shots fly close enough to set each other off, one after another, all the
+way back to your own head. Pixie Blaster makes it safe.
 
 ## Run it
 

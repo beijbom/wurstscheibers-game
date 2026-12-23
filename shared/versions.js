@@ -4,7 +4,7 @@
 // fails if the rules change without this.
 import * as current from './sim.js';
 
-const ARCHIVED = new Set([]); // versions with a shared/sim-v<N>.js
+const ARCHIVED = new Set([5]); // versions with a shared/sim-v<N>.js
 
 /** The rules module for a version, or null if we don't have it. */
 export async function rulesFor(version) {
