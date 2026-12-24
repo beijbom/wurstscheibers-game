@@ -30,19 +30,20 @@ test('replays round-trip through Firestore', async (t) => {
       const [write] = JSON.parse(body).writes;
       assert.deepEqual(write.currentDocument, { exists: false });
       if (documents.has(write.update.name)) return reply(409, { error: { message: 'exists' } });
-      documents.set(write.update.name, write.update.fields);
+      documents.set(write.update.name, { ...write.update.fields, createdAt: { timestampValue: '2026-12-23T10:00:00Z' } });
       return reply(200, {});
     }
     const name = url.slice('https://firestore.googleapis.com/v1/'.length).split('?')[0];
-    return documents.has(name) ? reply(200, { fields: documents.get(name) }) : reply(404, {});
+    return documents.has(name) ? reply(200, { name, fields: documents.get(name) }) : reply(404, {});
   };
 
   const { save, load, recent } = await import(pathToFileURL(path.join(dir, 'backend.js')));
   assert.equal(await load('abcdefghjk'), null);
   await save('abcdefghjk', { simVersion: 5, seed: 1 });
   await save('abcdefghjk', { simVersion: 5, seed: 2 }); // a retry: no error, no overwrite
-  assert.deepEqual(await load('abcdefghjk'), { simVersion: 5, seed: 1 });
-  assert.deepEqual(await recent(), [{ simVersion: 5, seed: 1, id: 'abcdefghjk' }]);
+  const saved = { simVersion: 5, seed: 1, id: 'abcdefghjk', createdAt: '2026-12-23T10:00:00Z' };
+  assert.deepEqual(await load('abcdefghjk'), saved);
+  assert.deepEqual(await recent(), [saved]);
   refuse = 403;
   await assert.rejects(save('bbbbbbbbbb', { simVersion: 5 }), { rejected: true });
   refuse = 429;

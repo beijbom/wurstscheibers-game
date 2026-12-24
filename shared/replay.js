@@ -65,6 +65,7 @@ export function verifyReplay(raw, rules = current) {
   const players = raw.players.map((p) => ({
     name: cleanName(p?.name) || 'Player',
     kind: p?.kind === 'bot' ? 'bot' : 'human',
+    country: /^[A-Z]{2}$/.test(p?.country) ? p.country : null,
   }));
   if (!Array.isArray(raw.inputs)) fail('no inputs');
   let last = 0;

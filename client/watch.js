@@ -1,6 +1,7 @@
 // Watching a replay: play, pause, seek, change speed.
 import { ReplayPlayer } from '../shared/replay.js';
-import { $, copyLink, formatTime, isCurrent, renderer, replayUrl, setView, showPanel, ticker, updateHud } from './screen.js';
+import { $, copyLink, formatDate, formatTime, isCurrent, renderer, replayUrl, setView, showPanel, ticker, updateHud } from './screen.js';
+import { countryName, flag } from './country.js';
 import { playEvents } from './sound.js';
 import { loadReplay } from './api.js';
 
@@ -31,7 +32,7 @@ export async function openReplay(id) {
   watch(id, loaded);
 }
 
-function watch(id, { replay, rules }) {
+function watch(id, { replay, rules, createdAt }) {
   const playback = new ReplayPlayer(replay, rules);
   const rate = replay.config.tickRate;
   let playing = true, progress = 1;
@@ -73,6 +74,8 @@ function watch(id, { replay, rules }) {
       if (!event.repeat) toggle();
     },
   }, { transport: true });
+  const { country } = replay.players[0];
+  $('played').textContent = [country && `${flag(country)} ${countryName(country)}`, formatDate(createdAt)].filter(Boolean).join(' · ');
   $('seek').max = replay.ticks;
   $('seek').oninput = () => { setPlaying(false); jump(Number($('seek').value)); };
   $('toggle').onclick = toggle;

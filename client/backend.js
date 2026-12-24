@@ -1,6 +1,7 @@
 // Saving and loading replays, on whichever backend this build uses.
 // save() resolves once the replay is stored; load() gives null if it's missing;
-// recent() gives the latest replays by anyone, newest first, each with its id.
+// recent() gives the latest replays by anyone, newest first. Loaded
+// replays carry their id and createdAt.
 import { BACKEND } from './env.js';
 
 class SaveError extends Error {
@@ -57,6 +58,11 @@ async function firebaseSettings() {
   return settings;
 }
 
+/** The id and time come from Firestore itself, not from what was uploaded. */
+const fromDocument = ({ name, fields }) => ({
+  ...JSON.parse(fields.data.stringValue), id: name.split('/').pop(), createdAt: fields.createdAt?.timestampValue,
+});
+
 const firebase = {
   async save(id, replay) {
     const { documents, key } = await firebaseSettings();
@@ -80,7 +86,7 @@ const firebase = {
     const res = await fetch(`${FIRESTORE}${documents}/replays/${id}${key}`);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(await reason(res));
-    return JSON.parse((await res.json()).fields.data.stringValue);
+    return fromDocument(await res.json());
   },
   async recent() {
     const { documents, key } = await firebaseSettings();
@@ -96,7 +102,7 @@ const firebase = {
     return (await res.json()).flatMap(({ document: found }) => {
       if (!found) return [];
       try {
-        return [{ ...JSON.parse(found.fields.data.stringValue), id: found.name.split('/').pop() }];
+        return [fromDocument(found)];
       } catch {
         return []; // not one of ours
       }

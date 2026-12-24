@@ -3,7 +3,7 @@
 // online play will too. No clocks, no Math.random, no DOM.
 
 // Bump whenever a change here would make an old replay play out differently.
-export const SIM_VERSION = 6;
+export const SIM_VERSION = 7;
 
 export const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3, FIRE = 4, RELEASE = 5;
 export const DX = [0, 1, 0, -1];
@@ -65,9 +65,9 @@ export function createState(rawConfig, seed = 0) {
     config,
     tick: 0,
     grid: new Uint8Array(w * h), // 0 = empty, otherwise player index + 1
-    players: [
-      spawn(Math.floor(w / 4), Math.floor(h / 3), RIGHT),
-      spawn(w - 1 - Math.floor(w / 4), h - 1 - Math.floor(h / 3), LEFT),
+    players: [ // face to face
+      spawn(Math.floor(w / 4), Math.floor(h / 2), RIGHT),
+      spawn(w - Math.floor(w / 4), Math.floor(h / 2), LEFT),
     ],
     missiles: [],
     nextMissileId: 1,
@@ -107,9 +107,10 @@ export function inBlast(blast, x, y) {
   return (x - blast.x) ** 2 + (y - blast.y) ** 2 <= blast.radius ** 2;
 }
 
-/** Ticks between shots with Rapid Fire. */
+/** Ticks between shots with Rapid Fire; never slower than normal. */
 export function rapidInterval(config) {
-  return Math.ceil(RAPID_SPACING / (config.missileSpeed - 1)); // the shooter moves too
+  const interval = Math.ceil(RAPID_SPACING / (config.missileSpeed - 1)); // the shooter moves too
+  return Math.min(interval, config.cooldown);
 }
 
 /** Seeded random integer in [0, n). */
@@ -191,11 +192,12 @@ export function step(state, actions = []) {
   const crashes = [];
   next.forEach((n, i) => {
     if (!n) return;
-    const owner = grid[n.y * w + n.x];
-    if (owner) crashes.push([i, 'crash', owner - 1]);
-    else if (next.some((o, j) => o && j !== i && o.x === n.x && o.y === n.y)) {
-      crashes.push([i, 'headon', -1]);
-    }
+    const p = players[i], owner = grid[n.y * w + n.x];
+    const headOn = next.some((o, j) => o && j !== i && (
+      (o.x === n.x && o.y === n.y) // into the same cell, or into each other's
+      || (o.x === p.x && o.y === p.y && n.x === players[j].x && n.y === players[j].y)));
+    if (headOn) crashes.push([i, 'headon', -1]);
+    else if (owner) crashes.push([i, 'crash', owner - 1]);
   });
   for (const crash of crashes) kill(...crash);
   players.forEach((p, i) => {

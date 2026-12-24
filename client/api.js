@@ -60,7 +60,7 @@ async function emptyOutbox() {
 }
 
 /**
- * Load a shared replay. Gives { replay, rules }, or { problem } if it is
+ * Load a shared replay. Gives { replay, rules, createdAt }, or { problem } if it is
  * 'missing', 'outdated' or 'damaged'. Anyone can upload, so check it here.
  */
 export async function loadReplay(id) {
@@ -69,7 +69,7 @@ export async function loadReplay(id) {
   const rules = await rulesFor(raw.simVersion);
   if (!rules) return { problem: 'outdated' };
   try {
-    return { replay: verifyReplay(raw, rules), rules };
+    return { replay: verifyReplay(raw, rules), rules, createdAt: raw.createdAt };
   } catch (error) {
     console.warn(error.message);
     return { problem: 'damaged' };
@@ -98,7 +98,7 @@ async function checkListing(raw) {
   try {
     const { players, ticks, config, result } = verifyReplay(raw, rules);
     if (!result.finished || players.every((p) => p.kind === 'bot')) return null;
-    return { id: raw.id, players, ticks, tickRate: config.tickRate, result };
+    return { id: raw.id, createdAt: raw.createdAt, players, ticks, tickRate: config.tickRate, result };
   } catch {
     return null;
   }

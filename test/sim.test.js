@@ -37,10 +37,20 @@ test('driving into any tail kills, including your own after a full lap', () => {
   assert.equal(s.players[1].cause, 'crash');
 });
 
-test('meeting head on is a draw', () => {
-  const s = run(board({ x: 10, y: 5, dir: RIGHT }, { x: 14, y: 5, dir: LEFT }), 5);
-  assert.equal(s.over, true);
-  assert.equal(s.winner, -1);
+test('meeting head on is a draw, whether or not there is a cell between', () => {
+  for (const x of [14, 15]) {
+    const s = run(board({ x: 10, y: 5, dir: RIGHT }, { x, y: 5, dir: LEFT }), 5);
+    assert.equal(s.winner, -1);
+    assert.deepEqual(s.players.map((p) => p.cause), ['headon', 'headon']);
+  }
+});
+
+test('snakes start face to face and meet in the middle', () => {
+  const s = createState({ boxEvery: 0 });
+  assert.equal(s.players[0].y, s.players[1].y);
+  run(s, 200);
+  assert.deepEqual(s.players.map((p) => p.cause), ['headon', 'headon']);
+  assert.ok(Math.abs(s.players[0].x - s.config.width / 2) <= 1);
 });
 
 test('U-turns are ignored; two quick turns are both kept', () => {

@@ -7,7 +7,7 @@ export class GameSession {
   constructor({ config, players, seed = Math.floor(Math.random() * 2 ** 32) }) {
     this.seed = seed; // decides which boxes appear, where and in what order
     this.state = createState(config, seed);
-    this.players = players; // [{ name, kind: 'human' | 'bot' }]
+    this.players = players; // [{ name, kind: 'human' | 'bot', country }]
     this.inputs = [];       // [tick, playerIndex, action]
     this.pending = [];
   }

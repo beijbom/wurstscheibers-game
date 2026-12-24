@@ -59,7 +59,8 @@ Settings: `PORT` (4747), `HOST` (127.0.0.1), `DATA_DIR` (`data/replays`).
 **Replays** store the settings, the random seed and each input with its tick, not
 video, so a game is a few KB. Whoever opens one replays it to check it and find the winner.
 Each game gets a link, `/r/<id>`. Games you quit are saved as unfinished, and
-games finished while offline upload later. "Recent games" lists everyone's latest.
+games finished while offline upload later. "Recent games" lists everyone's latest,
+with a country guessed from the browser's time zone.
 
 If you change `sim.js` so that an old game would play out differently, archive the
 old rules first: see `shared/versions.js`. A test fails if you forget. Changing

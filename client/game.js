@@ -4,6 +4,7 @@ import { GameSession } from '../shared/session.js';
 import { createBot } from '../shared/bot.js';
 import { $, copyLink, isCurrent, renderer, replayUrl, setView, showPanel, ticker, updateHud } from './screen.js';
 import { botLevel, isTwoPlayers, playerName, rules } from './settings.js';
+import { myCountry } from './country.js';
 import { readKey } from './input.js';
 import { beep, playEvents } from './sound.js';
 import { keepReplay, saveReplay } from './api.js';
@@ -18,9 +19,8 @@ export function startGame(openReplay, { rematch = false } = {}) {
   if (!rematch) wins = [0, 0];
   const twoPlayers = isTwoPlayers(), level = botLevel();
   const you = twoPlayers ? -1 : 0; // the only human, if there is just one
-  const players = twoPlayers
-    ? [0, 1].map((i) => ({ name: playerName(i), kind: 'human' }))
-    : [{ name: playerName(0), kind: 'human' }, { name: `Computer (${level})`, kind: 'bot' }];
+  const human = (i) => ({ name: playerName(i), kind: 'human', country: myCountry() });
+  const players = twoPlayers ? [human(0), human(1)] : [human(0), { name: `Computer (${level})`, kind: 'bot' }];
   const bot = twoPlayers ? null : createBot(level);
   const session = new GameSession({ config: rules(), players });
   const { state } = session;

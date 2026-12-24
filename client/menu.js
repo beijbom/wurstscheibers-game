@@ -1,8 +1,9 @@
 // The menu, with two computer players fighting it out behind it.
 import { GameSession } from '../shared/session.js';
 import { createBot } from '../shared/bot.js';
-import { $, formatTime, renderer, setView, showPanel, ticker } from './screen.js';
+import { $, formatAge, formatDate, formatTime, renderer, setView, showPanel, ticker } from './screen.js';
 import { rules } from './settings.js';
+import { countryName, flag } from './country.js';
 import { recentGames } from './api.js';
 
 const RESTART_AFTER = 2000; // ms
@@ -48,16 +49,24 @@ async function listRecent(openReplay) {
   $('recent').hidden = !games.length;
   $('replays').replaceChildren(...games.slice(0, 8).map((game) => {
     const item = document.createElement('li'), link = document.createElement('a');
-    const what = document.createElement('span'), length = document.createElement('time');
+    const where = document.createElement('span'), what = document.createElement('span'), when = document.createElement('time');
+    const { country } = game.players[0];
+    where.className = 'flag';
+    if (country) {
+      where.textContent = flag(country);
+      where.title = countryName(country);
+    }
+    what.className = 'what';
     what.textContent = headline(game);
-    length.textContent = formatTime(game.ticks, game.tickRate);
+    when.textContent = formatAge(game.createdAt);
+    when.title = `${formatDate(game.createdAt)}, lasted ${formatTime(game.ticks, game.tickRate)}`;
     link.href = `/r/${game.id}`;
     link.onclick = (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey) return; // new tab or window
       event.preventDefault();
       openReplay(game.id);
     };
-    link.append(what, length);
+    link.append(where, what, when);
     item.append(link);
     return item;
   }));

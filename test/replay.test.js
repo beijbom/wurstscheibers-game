@@ -53,6 +53,9 @@ test('names are cleaned up', () => {
   assert.equal(named('  Oscar\u202e\n '), 'Oscar');
   assert.equal(named('x'.repeat(99)).length, 24);
   assert.equal(named(' '), 'Player');
+  const from = (country) => verifyReplay({ ...replay, players: [{ country }, {}] }).players[0].country;
+  assert.equal(from('SE'), 'SE');
+  assert.equal(from('<b>'), null);
 });
 
 test('tampered replays are rejected', () => {
